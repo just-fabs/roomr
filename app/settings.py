@@ -8,6 +8,9 @@ class Settings(BaseSettings):
     host: str = "127.0.0.1"
     port: int = 8790
 
+    # Auth
+    jwt_secret: str = ""  # aus .env; Produktionspflicht
+
     # Speicher
     upload_dir: str = "/home/fabs/roomr/data/uploads"
 
