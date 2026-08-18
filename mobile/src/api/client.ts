@@ -1,6 +1,7 @@
 // API-Client für Roomr-Backend
 /* eslint-disable */
-export const BRIDGE_BASE = 'http://127.0.0.1:8790'; // Dev; später Tailscale-IP
+// SICHERER Zugriff über Tailscale-IP (Zero-Trust). Handy muss im Tailnet sein.
+export const BRIDGE_BASE = 'http://100.126.26.21:8791';
 
 export async function api<T = unknown>(path: string, options: RequestInit = {}): Promise<T> {
   const headers = { ...((options.headers as Record<string, string>) || {}) };

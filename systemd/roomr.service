@@ -1,0 +1,24 @@
+# systemd-User-Unit für Roomr-Backend.
+# Install: cp ~/roomr/systemd/roomr.service ~/.config/systemd/user/
+#          systemctl --user daemon-reload
+#          systemctl --user enable --now roomr
+[Unit]
+Description=Roomr Backend - KI-Raumgestaltung per Foto
+After=network-online.target
+
+[Service]
+Type=simple
+Environment="HERMES_HOME=/home/fabs/.hermes"
+ExecStart=/home/fabs/roomr/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8790
+WorkingDirectory=/home/fabs/roomr
+Restart=on-failure
+RestartSec=5
+MemoryMax=300M
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/home/fabs/roomr/data
+
+[Install]
+WantedBy=default.target

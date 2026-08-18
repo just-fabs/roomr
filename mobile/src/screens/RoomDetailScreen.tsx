@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet, TextInput, Image, ActivityIndicator } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
-import { getRoom, uploadPhoto, updateRoom, analyzeRoom, suggestLayout, evaluateLayout, RoomDTO } from '../api/client';
+import { getRoom, uploadPhoto, updateRoom, analyzeRoom, suggestLayout, evaluateLayout, RoomDTO, BRIDGE_BASE } from '../api/client';
 import GrundrissEditor from '../components/GrundrissEditor';
 import { colors, spacing, type } from '../theme';
 import type { RoomDetailNavProps } from '../types';
@@ -86,7 +86,7 @@ export default function RoomDetailScreen({ route }: RoomDetailNavProps) {
       </TouchableOpacity>
       {room.photos.length > 0 && (
         <View style={styles.photoRow}>
-          {room.photos.map((p) => <Image key={p.id} source={{ uri: `http://127.0.0.1:8790${p.url}` }} style={styles.thumb} />)}
+          {room.photos.map((p) => <Image key={p.id} source={{ uri: `${BRIDGE_BASE}${p.url}` }} style={styles.thumb} />)}
         </View>
       )}
 
