@@ -10,7 +10,7 @@
     "owner": "fabscgns-team",
     "extra": {
       "eas": {
-        "projectId": "roomr"
+        "projectId": "ad549ced-9842-42f6-85ce-e6b1de8672e3"
       }
     },
     "android": {
@@ -20,11 +20,25 @@
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundImage": "./assets/icon.png"
       },
-      "permissions": ["CAMERA"]
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "plugins": [
-      ["expo-camera", { "cameraPermission": "Roomr benötigt Kamerazugriff, um Räume zu fotografieren." }],
-      ["expo-image-picker", { "photosPermission": "Roomr benötigt Fotozugriff für Raum hochladen." }]
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Roomr benötigt Kamerazugriff, um Räume zu fotografieren."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Roomr benötigt Fotozugriff für Raum hochladen."
+        }
+      ]
     ]
   }
 }
