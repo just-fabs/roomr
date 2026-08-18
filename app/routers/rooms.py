@@ -36,6 +36,14 @@ class LayoutRequest(BaseModel):
     ziel: str
 
 
+class ObjectCreate(BaseModel):
+    name: str
+    kategorie: str = ""
+    breite_cm: float = 0
+    tiefe_cm: float = 0
+    hoehe_cm: float | None = None
+
+
 def _db():
     return Depends(db.get_db)
 
@@ -84,6 +92,50 @@ def update_room(room_id: int, body: RoomUpdate, dbs: Session = _db()):
         raise HTTPException(404, "Raum nicht gefunden")
     for k, v in body.dict(exclude_none=True).items():
         setattr(r, k, v)
+    dbs.commit()
+    return {"ok": True}
+
+
+@router.delete("/rooms/{room_id}")
+def delete_room(room_id: int, dbs: Session = _db()):
+    r = dbs.query(db.Room).get(room_id)
+    if not r:
+        raise HTTPException(404, "Raum nicht gefunden")
+    # Fotos-Dateien entfernen
+    for p in r.photos:
+        try:
+            path = os.path.join(settings.upload_dir, os.path.basename(p.url))
+            if os.path.exists(path):
+                os.remove(path)
+        except OSError:
+            pass
+    dbs.delete(r)  # cascade entfernt Photos/Objekte/Layouts via DB-Relations
+    dbs.commit()
+    return {"ok": True, "deleted": room_id}
+
+
+# ── Manuelle Objekte (damit Nutzer Objekte mit Maßen selbst angeben kann) ─
+@router.post("/rooms/{room_id}/objects")
+def create_object(room_id: int, body: ObjectCreate, dbs: Session = _db()):
+    r = dbs.query(db.Room).get(room_id)
+    if not r:
+        raise HTTPException(404, "Raum nicht gefunden")
+    obj = db.Object(
+        room_id=room_id, name=body.name, kategorie=body.kategorie,
+        x=0, y=0, breite_cm=body.breite_cm, tiefe_cm=body.tiefe_cm, hoehe_cm=body.hoehe_cm,
+    )
+    dbs.add(obj)
+    dbs.commit()
+    dbs.refresh(obj)
+    return {"id": obj.id, "name": obj.name, "breite_cm": obj.breite_cm, "tiefe_cm": obj.tiefe_cm}
+
+
+@router.delete("/rooms/{room_id}/objects/{object_id}")
+def delete_object(room_id: int, object_id: int, dbs: Session = _db()):
+    obj = dbs.query(db.Object).filter(db.Object.id == object_id, db.Object.room_id == room_id).first()
+    if not obj:
+        raise HTTPException(404, "Objekt nicht gefunden")
+    dbs.delete(obj)
     dbs.commit()
     return {"ok": True}
 
@@ -140,19 +192,33 @@ def suggest(room_id: int, body: LayoutRequest, dbs: Session = _db()):
     r = dbs.query(db.Room).get(room_id)
     if not r:
         raise HTTPException(404, "Raum nicht gefunden")
-    if not r.raum_breite_cm or not r.raum_tiefe_cm:
-        raise HTTPException(400, "Erst analysieren")
+
+    # Raummaße: falls nicht durch Analyse gesetzt, aus Objekten herleiten
+    bw = r.raum_breite_cm or _derive_bw(r.objects)
+    th = r.raum_tiefe_cm or _derive_th(r.objects)
+    if not bw or not th:
+        raise HTTPException(400, "Raummaße unbekannt — erst analysieren oder Eich-Referenz+Fotos setzen")
+
     objekte = [{"name": o.name, "x": o.x, "y": o.y, "breite_cm": o.breite_cm, "tiefe_cm": o.tiefe_cm} for o in r.objects]
-    result = vision.suggest_layout(r.raum_breite_cm, r.raum_tiefe_cm, objekte, body.ziel or r.ziel)
+    result = vision.suggest_layout(bw, th, objekte, body.ziel or r.ziel)
     layout = result.get("layout", [])
     layout_rec = db.Layout(room_id=room_id, name=f"KI-{len(r.layouts)+1}", ist_kI=True, objects_json=layout,
                            kommentar=result.get("begruendung", ""))
     dbs.add(layout_rec)
     dbs.commit()
     dbs.refresh(layout_rec)
-    # Neue Möbel-Vorschläge
     return {"layout_id": layout_rec.id, "layout": layout, "neue_moebel": result.get("neue_moebel", []),
             "begruendung": result.get("begruendung", "")}
+
+
+def _derive_bw(objects) -> float | None:
+    xs = [o.x + o.breite_cm for o in objects]
+    return max(xs, default=0) * 1.3 if xs else None
+
+
+def _derive_th(objects) -> float | None:
+    ys = [o.y + o.tiefe_cm for o in objects]
+    return max(ys, default=0) * 1.3 if ys else None
 
 
 @router.post("/layouts/{layout_id}/evaluate")

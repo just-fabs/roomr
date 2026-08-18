@@ -35,6 +35,14 @@ export const createRoom = (name: string, ziel = '') =>
 export const getRoom = (id: number) => api<RoomDTO>(`/api/rooms/${id}`);
 export const updateRoom = (id: number, patch: Record<string, unknown>) =>
   api(`/api/rooms/${id}/update`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) });
+export const deleteRoom = (id: number) =>
+  api(`/api/rooms/${id}`, { method: 'DELETE' });
+
+// Manuelle Objekte (Nutzer gibt Name + Maße an)
+export const addObject = (roomId: number, obj: { name: string; kategorie?: string; breite_cm: number; tiefe_cm: number; hoehe_cm?: number }) =>
+  api(`/api/rooms/${roomId}/objects`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(obj) });
+export const deleteObject = (roomId: number, objectId: number) =>
+  api(`/api/rooms/${roomId}/objects/${objectId}`, { method: 'DELETE' });
 
 // Photos
 export const uploadPhoto = (roomId: number, uri: string, richtung = '') => {

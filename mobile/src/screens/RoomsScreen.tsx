@@ -1,10 +1,10 @@
 // Raumliste: alle Räume + neuer Raum
 /* eslint-disable */
 import React, { useCallback, useState } from 'react';
-import { View, Text, FlatList, TouchableOpacity, StyleSheet, TextInput, ActivityIndicator } from 'react-native';
+import { View, Text, FlatList, TouchableOpacity, StyleSheet, TextInput, ActivityIndicator, Alert } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
-import { listRooms, createRoom } from '../api/client';
+import { listRooms, createRoom, deleteRoom } from '../api/client';
 import { colors, spacing, type } from '../theme';
 import type { RoomsNavProps } from '../types';
 
@@ -34,11 +34,32 @@ export default function RoomsScreen() {
     try {
       const r = await createRoom(newName.trim());
       setNewName('');
-      await load(); // Liste aktualisieren
+      await load();
       nav.navigate('RoomDetail', { roomId: (r as { id: number }).id });
     } catch (e) {
       setError('Konnte Raum nicht anlegen. Backend/Tailscale prüfen.');
     }
+  }
+
+  function confirmDelete(roomId: number, name: string) {
+    Alert.alert(
+      'Raum löschen?',
+      `"${name}" wird dauerhaft entfernt (inkl. Fotos, Objekte, Layouts).`,
+      [
+        { text: 'Abbrechen', style: 'cancel' },
+        {
+          text: 'Löschen', style: 'destructive',
+          onPress: async () => {
+            try {
+              await deleteRoom(roomId);
+              setRooms((prev) => prev.filter((r) => r.id !== roomId));
+            } catch (e) {
+              setError('Löschen fehlgeschlagen.');
+            }
+          },
+        },
+      ],
+    );
   }
 
   return (
@@ -48,10 +69,15 @@ export default function RoomsScreen() {
         keyExtractor={(r) => String(r.id)}
         contentContainerStyle={styles.listContent}
         renderItem={({ item }) => (
-          <TouchableOpacity style={styles.card} onPress={() => nav.navigate('RoomDetail', { roomId: item.id })}>
-            <Text style={styles.cardTitle}>{item.name}</Text>
-            <Text style={styles.cardSub}>{item.layout_count} Layout(s)</Text>
-          </TouchableOpacity>
+          <View style={styles.cardRow}>
+            <TouchableOpacity style={styles.card} onPress={() => nav.navigate('RoomDetail', { roomId: item.id })}>
+              <Text style={styles.cardTitle}>{item.name}</Text>
+              <Text style={styles.cardSub}>{item.layout_count} Layout(s)</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.delBtn} onPress={() => confirmDelete(item.id, item.name)} testID={`del-${item.id}`}>
+              <Text style={styles.delBtnText}>🗑</Text>
+            </TouchableOpacity>
+          </View>
         )}
         ListEmptyComponent={
           loading ? <ActivityIndicator color={colors.accentPrimary} style={styles.loader} />
@@ -75,9 +101,12 @@ export default function RoomsScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bgBase, paddingHorizontal: spacing.lg, paddingTop: spacing.lg },
   listContent: { paddingBottom: spacing.lg },
-  card: { backgroundColor: colors.bgSurface, borderRadius: 12, padding: spacing.lg, marginBottom: spacing.md, borderWidth: 1, borderColor: colors.border },
+  cardRow: { flexDirection: 'row', alignItems: 'center', marginBottom: spacing.md },
+  card: { flex: 1, backgroundColor: colors.bgSurface, borderRadius: 12, padding: spacing.lg, borderWidth: 1, borderColor: colors.border },
   cardTitle: { color: colors.textPrimary, fontSize: type.title },
   cardSub: { color: colors.textMuted, fontSize: type.caption, marginTop: 4 },
+  delBtn: { marginLeft: spacing.sm, width: 44, height: 44, borderRadius: 8, backgroundColor: `${colors.statusError}22`, alignItems: 'center', justifyContent: 'center' },
+  delBtnText: { fontSize: 18 },
   empty: { color: colors.textMuted, textAlign: 'center', marginTop: spacing.xxl },
   loader: { marginTop: spacing.xxl },
   addRow: { flexDirection: 'row', marginTop: spacing.md },

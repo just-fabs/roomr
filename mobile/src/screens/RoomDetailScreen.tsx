@@ -1,9 +1,9 @@
-// RaumDetail: Fotos -> Eich-Referenz -> Analyse -> Grundriss -> Layout/Bewertung
+// RaumDetail: Fotos -> Eich-Referenz -> Objekte -> Analyse -> Grundriss -> Layout/Bewertung
 /* eslint-disable */
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, TextInput, Image, ActivityIndicator } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, StyleSheet, TextInput, Image, ActivityIndicator, Modal, Alert } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
-import { getRoom, uploadPhoto, updateRoom, analyzeRoom, suggestLayout, evaluateLayout, RoomDTO, BRIDGE_BASE } from '../api/client';
+import { getRoom, uploadPhoto, updateRoom, analyzeRoom, suggestLayout, evaluateLayout, addObject, deleteObject, RoomDTO, BRIDGE_BASE } from '../api/client';
 import GrundrissEditor from '../components/GrundrissEditor';
 import { colors, spacing, type } from '../theme';
 import type { RoomDetailNavProps } from '../types';
@@ -18,13 +18,21 @@ export default function RoomDetailScreen({ route }: RoomDetailNavProps) {
   const [msg, setMsg] = useState<string | null>(null);
   const [layoutId, setLayoutId] = useState<number | null>(null);
   const [bewertung, setBewertung] = useState<any>(null);
+  const [fullPhoto, setFullPhoto] = useState<string | null>(null);
+
+  // Objekt-Eingabe
+  const [objName, setObjName] = useState('');
+  const [objB, setObjB] = useState('');
+  const [objT, setObjT] = useState('');
 
   const load = useCallback(async () => {
-    const r = await getRoom(roomId);
-    setRoom(r);
-    setEich(r.eich_referenz_cm ? String(r.eich_referenz_cm) : '');
-    setEichBesch(r.eich_referenz_beschreibung || '');
-    setZiel(r.ziel || '');
+    try {
+      const r = await getRoom(roomId);
+      setRoom(r);
+      setEich(r.eich_referenz_cm ? String(r.eich_referenz_cm) : '');
+      setEichBesch(r.eich_referenz_beschreibung || '');
+      setZiel(r.ziel || '');
+    } catch (e) { setMsg((e as Error).message); }
   }, [roomId]);
 
   useEffect(() => { load(); }, [load]);
@@ -34,16 +42,38 @@ export default function RoomDetailScreen({ route }: RoomDetailNavProps) {
     if (!perm.granted) return setMsg('Kamera-Zugriff verweigert');
     const res = await ImagePicker.launchCameraAsync({ quality: 0.7 });
     if (!res.canceled && res.assets[0]) {
-      await uploadPhoto(roomId, res.assets[0].uri);
-      await load();
-      setMsg('Foto hochgeladen ✓ (ideal: je 1 pro Raumseite)');
+      try {
+        await uploadPhoto(roomId, res.assets[0].uri);
+        await load();
+        setMsg('Foto hochgeladen ✓');
+      } catch (e) { setMsg((e as Error).message); }
     }
   }
 
   async function saveEich() {
-    await updateRoom(roomId, { eich_referenz_cm: parseFloat(eich) || null, eich_referenz_beschreibung: eichBesch });
-    await updateRoom(roomId, { ziel });
-    setMsg('Eich-Referenz + Ziel gespeichert');
+    try {
+      await updateRoom(roomId, { eich_referenz_cm: parseFloat(eich) || null, eich_referenz_beschreibung: eichBesch });
+      await updateRoom(roomId, { ziel });
+      setMsg('Eich-Referenz + Ziel gespeichert');
+    } catch (e) { setMsg((e as Error).message); }
+  }
+
+  async function saveObject() {
+    const b = parseFloat(objB), t = parseFloat(objT);
+    if (!objName.trim() || !b || !t) return setMsg('Objekt-Name, Breite und Tiefe angeben');
+    try {
+      await addObject(roomId, { name: objName.trim(), breite_cm: b, tiefe_cm: t });
+      setObjName(''); setObjB(''); setObjT('');
+      await load();
+      setMsg('Objekt hinzugefügt ✓');
+    } catch (e) { setMsg((e as Error).message); }
+  }
+
+  function confirmDelObject(id: number, name: string) {
+    Alert.alert('Objekt löschen?', `"${name}" wird entfernt.`, [
+      { text: 'Abbrechen', style: 'cancel' },
+      { text: 'Löschen', style: 'destructive', onPress: async () => { await deleteObject(roomId, id); await load(); } },
+    ]);
   }
 
   async function doAnalyze() {
@@ -61,7 +91,7 @@ export default function RoomDetailScreen({ route }: RoomDetailNavProps) {
       const r = await suggestLayout(roomId, ziel);
       setLayoutId(r.layout_id);
       setMsg('Layout erstellt! Bewerte jetzt');
-    } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
+    } catch (e) { setMsg(`Vorschlag fehlgeschlagen: ${(e as Error).message}`); } finally { setBusy(false); }
   }
 
   async function doEvaluate() {
@@ -80,25 +110,61 @@ export default function RoomDetailScreen({ route }: RoomDetailNavProps) {
       <Text style={styles.header}>{room.name}</Text>
       {msg ? <Text style={styles.msg}>{msg}</Text> : null}
 
-      {/* Fotos */}
+      {/* Fotos: Aufnahme + Previews */}
       <TouchableOpacity style={styles.btn} onPress={pickPhoto}>
         <Text style={styles.btnText}>📷 Foto aufnehmen</Text>
       </TouchableOpacity>
-      {room.photos.length > 0 && (
-        <View style={styles.photoRow}>
-          {room.photos.map((p) => <Image key={p.id} source={{ uri: `${BRIDGE_BASE}${p.url}` }} style={styles.thumb} />)}
-        </View>
+      {room.photos.length > 0 ? (
+        <Text style={styles.sectionLabel}>Fotos ({room.photos.length}) — tippen zum Vergrößern</Text>
+      ) : (
+        <Text style={styles.hint}>Noch keine Fotos. Aufnahme → erscheint hier als Vorschau.</Text>
       )}
+      <View style={styles.photoRow}>
+        {room.photos.map((p) => (
+          <TouchableOpacity key={p.id} onPress={() => setFullPhoto(`${BRIDGE_BASE}${p.url}`)}>
+            <Image source={{ uri: `${BRIDGE_BASE}${p.url}` }} style={styles.thumb} />
+          </TouchableOpacity>
+        ))}
+      </View>
 
       {/* Eich-Referenz */}
       <View style={styles.card}>
-        <Text style={styles.label}>Eich-Referenz (bekannte Länge in cm)</Text>
-        <TextInput style={styles.input} value={eich} onChangeText={setEich} placeholder="z.B. 90" keyboardType="numeric" placeholderTextColor={colors.textMuted} />
+        <Text style={styles.cardTitle2}>Eich-Referenz</Text>
+        <Text style={styles.caption}>Eine bekannte Länge gibt der KI den Maßstab.</Text>
+        <TextInput style={styles.input} value={eich} onChangeText={setEich} placeholder="Länge in cm (z.B. 90)" keyboardType="numeric" placeholderTextColor={colors.textMuted} />
         <TextInput style={styles.input} value={eichBesch} onChangeText={setEichBesch} placeholder="worauf? z.B. Türbreite" placeholderTextColor={colors.textMuted} />
-        <TextField label="Raum-Ziel (z.B. max Stauraum)" value={ziel} onChange={setZiel} />
+        <Text style={[styles.cardTitle2, { marginTop: spacing.md }]}>Raum-Ziel</Text>
+        <TextInput style={styles.input} value={ziel} onChangeText={setZiel} placeholder="z.B. max Stauraum / Home-Office" placeholderTextColor={colors.textMuted} />
         <TouchableOpacity style={[styles.btn, styles.btnSecondary]} onPress={saveEich}>
-          <Text style={styles.btnText}>Speichern</Text>
+          <Text style={styles.btnText}>💾 Speichern</Text>
         </TouchableOpacity>
+      </View>
+
+      {/* Objekte manuell hinzufügen */}
+      <View style={styles.card}>
+        <Text style={styles.cardTitle2}>Objekte (mit Maßen)</Text>
+        <Text style={styles.caption}>Hilf der KI mit exakten Objekt-Maßen (cm).</Text>
+        <TextInput style={styles.input} value={objName} onChangeText={setObjName} placeholder="Objekt-Name (z.B. Sofa)" placeholderTextColor={colors.textMuted} />
+        <View style={styles.row2}>
+          <TextInput style={[styles.input, { flex: 1, marginRight: spacing.xs }]} value={objB} onChangeText={setObjB} placeholder="Breite cm" keyboardType="numeric" placeholderTextColor={colors.textMuted} />
+          <TextInput style={[styles.input, { flex: 1, marginLeft: spacing.xs }]} value={objT} onChangeText={setObjT} placeholder="Tiefe cm" keyboardType="numeric" placeholderTextColor={colors.textMuted} />
+        </View>
+        <TouchableOpacity style={[styles.btn, styles.btnPrimary]} onPress={saveObject}>
+          <Text style={styles.btnText}>➕ Objekt hinzufügen</Text>
+        </TouchableOpacity>
+        {room.objekte.length > 0 && (
+          <View style={{ marginTop: spacing.md }}>
+            <Text style={styles.caption}>Erfasste Objekte:</Text>
+            {room.objekte.map((o) => (
+              <View key={o.id} style={styles.objRow}>
+                <Text style={styles.objText}>{o.name} — {Math.round(o.breite_cm)}×{Math.round(o.tiefe_cm)} cm</Text>
+                <TouchableOpacity onPress={() => confirmDelObject(o.id, o.name)}>
+                  <Text style={styles.objDel}>🗑</Text>
+                </TouchableOpacity>
+              </View>
+            ))}
+          </View>
+        )}
       </View>
 
       {/* Analyse */}
@@ -112,7 +178,7 @@ export default function RoomDetailScreen({ route }: RoomDetailNavProps) {
           breite_cm={room.raum_breite_cm}
           tiefe_cm={room.raum_tiefe_cm}
           objekte={room.objekte}
-          onMove={(_id) => {/* position update optional */}}
+          onMove={(_id) => {}}
         />
       )}
 
@@ -129,23 +195,22 @@ export default function RoomDetailScreen({ route }: RoomDetailNavProps) {
       {/* Bewertung */}
       {bewertung && (
         <View style={styles.card}>
-          <Text style={styles.label}>Bewertung</Text>
+          <Text style={styles.cardTitle2}>Bewertung</Text>
           <Text style={styles.scoreRow}>🎯 Funktionalität: {bewertung.funktionalitaet}/100</Text>
           <Text style={styles.scoreRow}>🎨 Ästhetik: {bewertung.aesthetik}/100</Text>
           <Text style={[styles.scoreRow, { fontWeight: '700' }]}>Gesamt: {bewertung.gesamt}/100</Text>
-          <Text style={styles.muted}>{bewertung.kommentar}</Text>
+          <Text style={styles.caption}>{bewertung.kommentar}</Text>
         </View>
       )}
-    </ScrollView>
-  );
-}
 
-function TextField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
-  return (
-    <View>
-      <Text style={styles.label}>{label}</Text>
-      <TextInput style={styles.input} value={value} onChangeText={onChange} placeholderTextColor={colors.textMuted} />
-    </View>
+      {/* Fullscreen-Foto-Modal */}
+      <Modal visible={fullPhoto !== null} transparent animationType="fade" onRequestClose={() => setFullPhoto(null)}>
+        <TouchableOpacity style={styles.modal} onPress={() => setFullPhoto(null)}>
+          {fullPhoto ? <Image source={{ uri: fullPhoto }} style={styles.fullImg} resizeMode="contain" /> : null}
+          <Text style={styles.modalClose}>✕ schließen</Text>
+        </TouchableOpacity>
+      </Modal>
+    </ScrollView>
   );
 }
 
@@ -154,15 +219,24 @@ const styles = StyleSheet.create({
   content: { padding: spacing.lg, paddingBottom: 60 },
   header: { color: colors.textPrimary, fontSize: type.heading, fontWeight: '700', marginBottom: spacing.md },
   msg: { color: colors.textSecondary, marginBottom: spacing.md, fontSize: type.caption },
+  hint: { color: colors.textMuted, fontSize: type.caption, marginVertical: spacing.sm },
+  sectionLabel: { color: colors.textSecondary, fontSize: type.caption, marginTop: spacing.md, marginBottom: 4 },
   card: { backgroundColor: colors.bgSurface, borderRadius: 12, padding: spacing.lg, marginVertical: spacing.sm, borderWidth: 1, borderColor: colors.border },
-  label: { color: colors.textSecondary, fontSize: type.caption, marginTop: spacing.sm, marginBottom: 4 },
+  cardTitle2: { color: colors.textPrimary, fontSize: type.title, fontWeight: '600', marginBottom: 4 },
+  caption: { color: colors.textMuted, fontSize: type.caption, marginBottom: spacing.sm },
   input: { backgroundColor: colors.bgElevated, borderWidth: 1, borderColor: colors.border, borderRadius: 8, padding: spacing.md, color: colors.textPrimary, marginBottom: spacing.sm },
   btn: { backgroundColor: colors.bgElevated, borderRadius: 10, padding: spacing.md, alignItems: 'center', marginVertical: spacing.xs, borderWidth: 1, borderColor: colors.border },
   btnPrimary: { backgroundColor: colors.accentPrimary, borderColor: colors.accentPrimary },
   btnSecondary: { backgroundColor: colors.bgElevated },
   btnText: { color: colors.textPrimary, fontWeight: '600', fontSize: type.body },
   photoRow: { flexDirection: 'row', flexWrap: 'wrap', marginVertical: spacing.sm },
-  thumb: { width: 80, height: 60, margin: 4, borderRadius: 6 },
+  thumb: { width: 84, height: 64, margin: 4, borderRadius: 6 },
+  row2: { flexDirection: 'row' },
+  objRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: colors.border },
+  objText: { color: colors.textPrimary, fontSize: type.body, flex: 1 },
+  objDel: { fontSize: 16, marginLeft: spacing.sm },
   scoreRow: { color: colors.textPrimary, fontSize: type.body, marginVertical: 2 },
-  muted: { color: colors.textMuted, fontSize: type.caption, marginTop: spacing.sm },
+  modal: { flex: 1, backgroundColor: 'rgba(0,0,0,0.92)', justifyContent: 'center', alignItems: 'center' },
+  fullImg: { width: '100%', height: '80%' },
+  modalClose: { color: colors.textPrimary, marginTop: spacing.lg, fontSize: type.body },
 });
