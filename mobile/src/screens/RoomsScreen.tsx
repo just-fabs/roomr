@@ -1,0 +1,70 @@
+// Raumliste: alle Räume + neuer Raum
+/* eslint-disable */
+import React, { useCallback, useState } from 'react';
+import { View, Text, FlatList, TouchableOpacity, StyleSheet, TextInput } from 'react-native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { listRooms, createRoom } from '../api/client';
+import { colors, spacing, type } from '../theme';
+import type { RoomsNavProps } from '../types';
+
+export default function RoomsScreen() {
+  const nav = useNavigation<RoomsNavProps['navigation']>();
+  const [rooms, setRooms] = useState<{ id: number; name: string; layout_count: number }[]>([]);
+  const [newName, setNewName] = useState('');
+  const [loading, setLoading] = useState(true);
+
+  const load = useCallback(async () => {
+    try {
+      const r = await listRooms();
+      setRooms(r as never as any[]);
+    } finally { setLoading(false); }
+  }, []);
+
+  useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  async function addRoom() {
+    if (!newName.trim()) return;
+    const r = await createRoom(newName.trim());
+    setNewName('');
+    nav.navigate('RoomDetail', { roomId: (r as { id: number }).id });
+  }
+
+  return (
+    <View style={styles.screen}>
+      <Text style={styles.header}>Roomr</Text>
+      <FlatList
+        data={rooms}
+        keyExtractor={(r) => String(r.id)}
+        renderItem={({ item }) => (
+          <TouchableOpacity style={styles.card} onPress={() => nav.navigate('RoomDetail', { roomId: item.id })}>
+            <Text style={styles.cardTitle}>{item.name}</Text>
+            <Text style={styles.cardSub}>{item.layout_count} Layout(s)</Text>
+          </TouchableOpacity>
+        )}
+        ListEmptyComponent={<Text style={styles.empty}>Noch keine Räume — erstelle einen.</Text>}
+      />
+      <View style={styles.addRow}>
+        <TextInput
+          style={styles.input} placeholder="Neuer Raum (z.B. Wohnzimmer)"
+          placeholderTextColor={colors.textMuted} value={newName} onChangeText={setNewName}
+        />
+        <TouchableOpacity style={styles.addBtn} onPress={addRoom}>
+          <Text style={styles.addBtnText}>+</Text>
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.bgBase, padding: spacing.lg },
+  header: { color: colors.textPrimary, fontSize: type.display, fontWeight: '700', marginBottom: spacing.lg },
+  card: { backgroundColor: colors.bgSurface, borderRadius: 12, padding: spacing.lg, marginBottom: spacing.md, borderWidth: 1, borderColor: colors.border },
+  cardTitle: { color: colors.textPrimary, fontSize: type.title },
+  cardSub: { color: colors.textMuted, fontSize: type.caption, marginTop: 4 },
+  empty: { color: colors.textMuted, textAlign: 'center', marginTop: spacing.xxl },
+  addRow: { flexDirection: 'row', marginTop: spacing.md },
+  input: { flex: 1, backgroundColor: colors.bgSurface, borderWidth: 1, borderColor: colors.border, borderRadius: 10, padding: spacing.md, color: colors.textPrimary, marginRight: spacing.md },
+  addBtn: { backgroundColor: colors.accentPrimary, width: 48, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  addBtnText: { color: '#fff', fontSize: 26, fontWeight: '700' },
+});

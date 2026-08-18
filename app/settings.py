@@ -1,0 +1,23 @@
+"""Pydantic-Settings für das Roomr-Backend."""
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="ROOMR_", env_file=".env", extra="ignore")
+
+    host: str = "127.0.0.1"
+    port: int = 8790
+
+    # Speicher
+    upload_dir: str = "/home/fabs/roomr/data/uploads"
+
+    # Cloud-KI (Vision)
+    # z.B. OpenRouter oder direkter Provider. Key bleibt serverseitig.
+    openai_api_key: str = ""          # für GPT-4o-Vision
+    vision_model: str = "gpt-4o"
+
+    # Möbel-/Kauf-API (Phase 3)
+    moebel_api_key: str = ""
+
+
+settings = Settings()

@@ -1,0 +1,26 @@
+# Secrets — nie committen
+.env
+*.env
+!*.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Daten (Uploads, DB)
+data/
+*.db
+
+# Node
+node_modules/
+.expo/
+dist/
+*.log
+
+# OS
+.DS_Store

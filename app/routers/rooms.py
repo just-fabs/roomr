@@ -1,0 +1,170 @@
+"""Room-Router: Räume anlegen, Fotos hochladen, analysieren, Grundriss, Layout, Bewertung."""
+import os
+import shutil
+import uuid
+
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from pydantic import BaseModel
+from sqlalchemy.orm import Session
+
+from app import db
+from app.core import vision
+from app.settings import settings
+
+router = APIRouter(prefix="/api", tags=["room"])
+
+
+# ── Schemas ────────────────────────────────────────────────────────────
+class RoomCreate(BaseModel):
+    name: str
+    ziel: str = ""
+
+
+class EichReferenz(BaseModel):
+    cm: float
+    beschreibung: str
+
+
+class RoomUpdate(BaseModel):
+    name: str | None = None
+    ziel: str | None = None
+    eich_referenz_cm: float | None = None
+    eich_referenz_beschreibung: str | None = None
+
+
+class LayoutRequest(BaseModel):
+    ziel: str
+
+
+def _db():
+    return Depends(db.get_db)
+
+
+# ── CRUD Rooms ────────────────────────────────────────────────────────
+@router.post("/rooms")
+def create_room(body: RoomCreate, dbs: Session = _db()):
+    r = db.Room(name=body.name, ziel=body.ziel)
+    dbs.add(r)
+    dbs.commit()
+    dbs.refresh(r)
+    return {"id": r.id, "name": r.name, "ziel": r.ziel}
+
+
+@router.get("/rooms")
+def list_rooms(dbs: Session = _db()):
+    rooms = dbs.query(db.Room).all()
+    return [{"id": r.id, "name": r.name, "ziel": r.ziel, "layout_count": len(r.layouts)} for r in rooms]
+
+
+@router.get("/rooms/{room_id}")
+def get_room(room_id: int, dbs: Session = _db()):
+    r = dbs.query(db.Room).get(room_id)
+    if not r:
+        raise HTTPException(404, "Raum nicht gefunden")
+    return {
+        "id": r.id, "name": r.name, "ziel": r.ziel,
+        "eich_referenz_cm": r.eich_referenz_cm, "eich_referenz_beschreibung": r.eich_referenz_beschreibung,
+        "raum_breite_cm": r.raum_breite_cm, "raum_tiefe_cm": r.raum_tiefe_cm,
+        "photos": [{"id": p.id, "url": p.url, "richtung": p.richtung} for p in r.photos],
+        "objekte": [{
+            "id": o.id, "name": o.name, "kategorie": o.kategorie, "x": o.x, "y": o.y,
+            "breite_cm": o.breite_cm, "tiefe_cm": o.tiefe_cm, "hoehe_cm": o.hoehe_cm,
+            "rot_deg": o.rot_deg, "is_neu_vorschlag": o.is_neu_vorschlag, "kauf_link": o.kauf_link,
+        } for o in r.objects],
+        "layouts": [{"id": l.id, "name": l.name, "ist_kI": l.ist_kI,
+                     "score_gesamt": l.score_gesamt, "score_funktionalitaet": l.score_funktionalitaet,
+                     "score_aesthetik": l.score_aesthetik, "kommentar": l.kommentar} for l in r.layouts],
+    }
+
+
+@router.post("/rooms/{room_id}/update")
+def update_room(room_id: int, body: RoomUpdate, dbs: Session = _db()):
+    r = dbs.query(db.Room).get(room_id)
+    if not r:
+        raise HTTPException(404, "Raum nicht gefunden")
+    for k, v in body.dict(exclude_none=True).items():
+        setattr(r, k, v)
+    dbs.commit()
+    return {"ok": True}
+
+
+# ── Fotos hochladen ───────────────────────────────────────────────────
+@router.post("/rooms/{room_id}/photos")
+async def upload_photo(room_id: int, richtung: str = "", file: UploadFile = File(...), dbs: Session = _db()):
+    r = dbs.query(db.Room).get(room_id)
+    if not r:
+        raise HTTPException(404, "Raum nicht gefunden")
+    os.makedirs(settings.upload_dir, exist_ok=True)
+    ext = os.path.splitext(file.filename or "x.jpg")[1] or ".jpg"
+    fname = f"{room_id}_{uuid.uuid4().hex[:8]}{ext}"
+    path = os.path.join(settings.upload_dir, fname)
+    with open(path, "wb") as out:
+        shutil.copyfileobj(file.file, out)
+    photo = db.Photo(room_id=room_id, url=f"/uploads/{fname}", richtung=richtung)
+    dbs.add(photo)
+    dbs.commit()
+    return {"ok": True, "id": photo.id, "url": photo.url}
+
+
+# ── Analyse (KI-Pipeline) ─────────────────────────────────────────────
+@router.post("/rooms/{room_id}/analyze")
+def analyze(room_id: int, dbs: Session = _db()):
+    r = dbs.query(db.Room).get(room_id)
+    if not r or not r.photos:
+        raise HTTPException(400, "Raum ohne Fotos — erst hochladen")
+    if not r.eich_referenz_cm:
+        raise HTTPException(400, "Eich-Referenz fehlt — erst setzen")
+    image_paths = [os.path.join(settings.upload_dir, os.path.basename(p.url)) for p in r.photos]
+    result = vision.analyze_room(image_paths, r.eich_referenz_cm, r.eich_referenz_beschreibung)
+
+    # Raummaße speichern
+    raum = result.get("raum", {})
+    r.raum_breite_cm = raum.get("breite_cm")
+    r.raum_tiefe_cm = raum.get("tiefe_cm")
+
+    # Objekte speichern
+    for o in result.get("objekte", []):
+        obj = db.Object(
+            room_id=room_id, name=o.get("name", "Objekt"), kategorie=o.get("kategorie", ""),
+            x=o.get("x", 0), y=o.get("y", 0), breite_cm=o.get("breite_cm", 0),
+            tiefe_cm=o.get("tiefe_cm", 0), hoehe_cm=o.get("hoehe_cm"),
+        )
+        dbs.add(obj)
+    dbs.commit()
+    return {"ok": True, "raum": raum, "objekte": result.get("objekte", []), "grundriss": result.get("grundriss", {})}
+
+
+# ── Layout-Vorschlag + Bewertung ──────────────────────────────────────
+@router.post("/rooms/{room_id}/layout/suggest")
+def suggest(room_id: int, body: LayoutRequest, dbs: Session = _db()):
+    r = dbs.query(db.Room).get(room_id)
+    if not r:
+        raise HTTPException(404, "Raum nicht gefunden")
+    if not r.raum_breite_cm or not r.raum_tiefe_cm:
+        raise HTTPException(400, "Erst analysieren")
+    objekte = [{"name": o.name, "x": o.x, "y": o.y, "breite_cm": o.breite_cm, "tiefe_cm": o.tiefe_cm} for o in r.objects]
+    result = vision.suggest_layout(r.raum_breite_cm, r.raum_tiefe_cm, objekte, body.ziel or r.ziel)
+    layout = result.get("layout", [])
+    layout_rec = db.Layout(room_id=room_id, name=f"KI-{len(r.layouts)+1}", ist_kI=True, objects_json=layout,
+                           kommentar=result.get("begruendung", ""))
+    dbs.add(layout_rec)
+    dbs.commit()
+    dbs.refresh(layout_rec)
+    # Neue Möbel-Vorschläge
+    return {"layout_id": layout_rec.id, "layout": layout, "neue_moebel": result.get("neue_moebel", []),
+            "begruendung": result.get("begruendung", "")}
+
+
+@router.post("/layouts/{layout_id}/evaluate")
+def evaluate(layout_id: int, body: LayoutRequest, dbs: Session = _db()):
+    l = dbs.query(db.Layout).get(layout_id)
+    if not l:
+        raise HTTPException(404, "Layout nicht gefunden")
+    r = dbs.query(db.Room).get(l.room_id)
+    result = vision.evaluate_layout(r.raum_breite_cm, r.raum_tiefe_cm, l.objects_json, body.ziel or r.ziel)
+    l.score_funktionalitaet = result.get("funktionalitaet")
+    l.score_aesthetik = result.get("aesthetik")
+    l.score_gesamt = result.get("gesamt")
+    l.kommentar = result.get("kommentar", l.kommentar)
+    dbs.commit()
+    return {"layout_id": layout_id, "bewertung": result}

@@ -1,0 +1,30 @@
+{
+  "expo": {
+    "name": "Roomr",
+    "slug": "roomr",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "scheme": "roomr",
+    "owner": "fabscgns-team",
+    "extra": {
+      "eas": {
+        "projectId": "roomr"
+      }
+    },
+    "android": {
+      "package": "dev.fabianschmidt.roomr",
+      "adaptiveIcon": {
+        "backgroundColor": "#0F1117",
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundImage": "./assets/icon.png"
+      },
+      "permissions": ["CAMERA"]
+    },
+    "plugins": [
+      ["expo-camera", { "cameraPermission": "Roomr benötigt Kamerazugriff, um Räume zu fotografieren." }],
+      ["expo-image-picker", { "photosPermission": "Roomr benötigt Fotozugriff für Raum hochladen." }]
+    ]
+  }
+}
