@@ -1,6 +1,8 @@
 """FastAPI-App-Fabrik für Roomr."""
+import json
 from contextlib import asynccontextmanager
 
+import httpx
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -17,6 +19,25 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Roomr Backend", version="0.1.0", lifespan=lifespan)
+
+
+@app.exception_handler(httpx.HTTPError)
+async def vision_upstream_error_handler(request: Request, exc: httpx.HTTPError):
+    # OpenRouter/KI-Dienst nicht erreichbar oder hat Fehler geliefert -> klare 502 statt undurchsichtigem 500
+    detail = f"HTTP {exc.response.status_code}: {exc.response.text[:300]}" if isinstance(exc, httpx.HTTPStatusError) else str(exc)
+    return JSONResponse(status_code=502, content={"error": {"code": "ERR_VISION_UPSTREAM", "message": f"KI-Dienst nicht erreichbar: {detail}", "details": {}}})
+
+
+@app.exception_handler(RuntimeError)
+async def vision_config_error_handler(request: Request, exc: RuntimeError):
+    # z.B. OpenRouter-Key fehlt in ~/.hermes/.env
+    return JSONResponse(status_code=502, content={"error": {"code": "ERR_VISION_CONFIG", "message": str(exc), "details": {}}})
+
+
+@app.exception_handler(json.JSONDecodeError)
+async def vision_bad_json_handler(request: Request, exc: json.JSONDecodeError):
+    # KI-Antwort war kein valides JSON
+    return JSONResponse(status_code=502, content={"error": {"code": "ERR_VISION_RESPONSE", "message": "KI-Dienst hat kein valides JSON geliefert", "details": {}}})
 
 
 @app.exception_handler(Exception)
