@@ -50,6 +50,22 @@ export default function RoomDetailScreen({ route }: RoomDetailNavProps) {
     }
   }
 
+  async function pickFromGallery() {
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) return setMsg('Galerie-Zugriff verweigert');
+    const res = await ImagePicker.launchImageLibraryAsync({ quality: 0.7, allowsMultipleSelection: true, mediaTypes: ['images'] });
+    if (res.canceled || res.assets.length === 0) return;
+    let ok = 0;
+    for (const asset of res.assets) {
+      try {
+        await uploadPhoto(roomId, asset.uri);
+        ok++;
+      } catch (e) { setMsg(`Fehler bei Foto ${ok + 1}/${res.assets.length}: ${(e as Error).message}`); }
+    }
+    await load();
+    if (ok === res.assets.length) setMsg(`${ok} Foto(s) hochgeladen ✓`);
+  }
+
   async function saveEich() {
     try {
       await updateRoom(roomId, { eich_referenz_cm: parseFloat(eich) || null, eich_referenz_beschreibung: eichBesch });
@@ -113,6 +129,9 @@ export default function RoomDetailScreen({ route }: RoomDetailNavProps) {
       {/* Fotos: Aufnahme + Previews */}
       <TouchableOpacity style={styles.btn} onPress={pickPhoto}>
         <Text style={styles.btnText}>📷 Foto aufnehmen</Text>
+      </TouchableOpacity>
+      <TouchableOpacity style={styles.btn} onPress={pickFromGallery}>
+        <Text style={styles.btnText}>🖼️ Fotos aus Galerie</Text>
       </TouchableOpacity>
       {room.photos.length > 0 ? (
         <Text style={styles.sectionLabel}>Fotos ({room.photos.length}) — tippen zum Vergrößern</Text>
