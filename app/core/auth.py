@@ -34,6 +34,12 @@ def verify_password(pw: str, salt: str, expected_hash: str) -> bool:
     return secrets.compare_digest(h, expected_hash)
 
 
+def verify_device_token(token: str) -> bool:
+    """Statisches Geräte-Token (Einzelnutzer/Tailnet) — Alternative zu Benutzername/Passwort,
+    damit das Mobile-App-Bundle nie das Admin-Passwort im Klartext enthalten muss."""
+    return bool(settings.device_token) and secrets.compare_digest(token, settings.device_token)
+
+
 def issue_access_token(user_id: int) -> str:
     return pyjwt.encode(
         {"sub": str(user_id), "scope": "access", "iat": _now(), "exp": _now() + 3600},

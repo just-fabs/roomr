@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet, TextInput, Image, ActivityIndicator, Modal, Alert } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
-import { getRoom, uploadPhoto, updateRoom, analyzeRoom, suggestLayout, evaluateLayout, addObject, deleteObject, moveObject, patchObject, RoomDTO, BRIDGE_BASE } from '../api/client';
+import { getRoom, uploadPhoto, updateRoom, analyzeRoom, suggestLayout, evaluateLayout, addObject, deleteObject, moveObject, patchObject, getAuthToken, RoomDTO, BRIDGE_BASE } from '../api/client';
 import GrundrissEditor from '../components/GrundrissEditor';
 import { colors, spacing, type } from '../theme';
 import type { RoomDetailNavProps } from '../types';
@@ -36,6 +36,10 @@ export default function RoomDetailScreen({ route }: RoomDetailNavProps) {
   const [neueMoebel, setNeueMoebel] = useState<{ name: string; breite_cm: number; tiefe_cm: number; kauf_hinweis?: string }[]>([]);
   const [bewertung, setBewertung] = useState<any>(null);
   const [fullPhoto, setFullPhoto] = useState<string | null>(null);
+  // S1: /uploads verlangt ein JWT — <Image> kann keinen Header setzen, daher Token als Query-Param
+  const [imgToken, setImgToken] = useState<string | null>(null);
+  useEffect(() => { getAuthToken().then(setImgToken); }, []);
+  const photoUrl = (url: string) => `${BRIDGE_BASE}${url}${imgToken ? `?token=${imgToken}` : ''}`;
 
   // #3 Raum-Maße manuell setzen
   const [raumB, setRaumB] = useState('');
@@ -279,19 +283,25 @@ export default function RoomDetailScreen({ route }: RoomDetailNavProps) {
   );
 
   // Grundriss + Vorher/Nachher-Toggle: nicht nur beim Bearbeiten (Schritt 3), auch dort
-  // sichtbar, wo das Ergebnis entsteht — Optimieren (4) und Bewerten (5).
-  const grundrissBlock = hasMaße ? (
-    <GrundrissEditor
-      breite_cm={room.raum_breite_cm!}
-      tiefe_cm={room.raum_tiefe_cm!}
-      objekte={room.objekte}
-      vorschlag={vorschlag ?? undefined}
-      onMove={onObjectMove}
-      onRotate={onObjectRotate}
-    />
-  ) : (
-    <Text style={styles.hint}>Setze zuerst Raum-Maße (Schritt „Eich/Maße“), damit der Grundriss erscheint.</Text>
-  );
+  // sichtbar, wo das Ergebnis entsteht — Optimieren (4) und Bewerten (5). Dort aber nur
+  // zum Anzeigen (editable=false, UX2) + größer/prominenter (large, UX1) — das Ergebnis
+  // ist der Grundriss, nicht eine Liste.
+  function renderGrundriss(editable: boolean, large = false) {
+    return hasMaße ? (
+      <GrundrissEditor
+        breite_cm={room!.raum_breite_cm!}
+        tiefe_cm={room!.raum_tiefe_cm!}
+        objekte={room!.objekte}
+        vorschlag={vorschlag ?? undefined}
+        onMove={onObjectMove}
+        onRotate={onObjectRotate}
+        editable={editable}
+        large={large}
+      />
+    ) : (
+      <Text style={styles.hint}>Setze zuerst Raum-Maße (Schritt „Eich/Maße“), damit der Grundriss erscheint.</Text>
+    );
+  }
 
   // Schritt-Inhalte
   const schrittInhalt = () => {
@@ -314,8 +324,8 @@ export default function RoomDetailScreen({ route }: RoomDetailNavProps) {
             )}
             <View style={styles.photoRow}>
               {room.photos.map((p) => (
-                <TouchableOpacity key={p.id} onPress={() => setFullPhoto(`${BRIDGE_BASE}${p.url}`)}>
-                  <Image source={{ uri: `${BRIDGE_BASE}${p.url}` }} style={styles.thumb} />
+                <TouchableOpacity key={p.id} onPress={() => setFullPhoto(photoUrl(p.url))}>
+                  <Image source={{ uri: photoUrl(p.url) }} style={styles.thumb} />
                 </TouchableOpacity>
               ))}
             </View>
@@ -398,10 +408,11 @@ export default function RoomDetailScreen({ route }: RoomDetailNavProps) {
                 </View>
               )}
             </View>
-            {grundrissBlock}
+            {renderGrundriss(true)}
           </View>
         );
-      case 4: // Optimieren
+      case 4: // Optimieren — Ergebnis dramatisieren (UX1): Grundriss groß+prominent zuerst,
+        // neue Möbel als Karten statt Text-Bullets, Begründung als eigener Absatz.
         return (
           <View>
             <Text style={styles.stepTitle}>Optimieren</Text>
@@ -412,32 +423,33 @@ export default function RoomDetailScreen({ route }: RoomDetailNavProps) {
             <TouchableOpacity style={[styles.btn, styles.btnPrimary]} onPress={doSuggest} disabled={busy}>
               <Text style={styles.btnText}>{busy ? '⏳ …' : '✨ KI-Optimierung vorschlagen'}</Text>
             </TouchableOpacity>
-            {(begruendung || neueMoebel.length > 0) && (
-              <View style={styles.card}>
-                {begruendung ? <Text style={styles.caption}>{begruendung}</Text> : null}
-                {neueMoebel.length > 0 && (
-                  <>
-                    <Text style={[styles.cardTitle2, { marginTop: spacing.xs }]}>🛒 Neue Möbel-Vorschläge</Text>
-                    {neueMoebel.map((m, i) => (
-                      <Text key={i} style={styles.tipp}>
-                        • {m.name} ({Math.round(m.breite_cm)}×{Math.round(m.tiefe_cm)} cm){m.kauf_hinweis ? ` — ${m.kauf_hinweis}` : ''}
-                      </Text>
-                    ))}
-                  </>
-                )}
-              </View>
-            )}
+            {renderGrundriss(false, true)}
             {layoutId !== null && (
               <Text style={styles.hint}>✓ Layout erstellt — weiter zu „Bewerten“ für die KI-Einschätzung.</Text>
             )}
-            {grundrissBlock}
+            {begruendung ? <Text style={styles.begruendung}>{begruendung}</Text> : null}
+            {neueMoebel.length > 0 && (
+              <View>
+                <Text style={styles.sectionLabel}>🛒 Neue Möbel-Vorschläge</Text>
+                <View style={styles.moebelGrid}>
+                  {neueMoebel.map((m, i) => (
+                    <View key={i} style={styles.moebelCard}>
+                      <Text style={styles.moebelName}>{m.name}</Text>
+                      <Text style={styles.moebelMaße}>{Math.round(m.breite_cm)}×{Math.round(m.tiefe_cm)} cm</Text>
+                      {m.kauf_hinweis ? <Text style={styles.moebelKauf}>🛍 {m.kauf_hinweis}</Text> : null}
+                    </View>
+                  ))}
+                </View>
+              </View>
+            )}
           </View>
         );
-      case 5: // Bewerten
+      case 5: // Bewerten — Grundriss auch hier groß+prominent zuerst (UX1), nicht editierbar (UX2)
         return (
           <View>
             <Text style={styles.stepTitle}>Bewerten</Text>
             <Text style={styles.hint}>Lass die KI dein Layout bewerten und Tipps geben.</Text>
+            {renderGrundriss(false, true)}
             {layoutId !== null ? (
               <>
                 {bewerteButton}
@@ -467,7 +479,6 @@ export default function RoomDetailScreen({ route }: RoomDetailNavProps) {
                 <Text style={styles.hint}>Noch kein KI-Layout vorhanden — erst in Schritt „Optimieren“ erzeugen.</Text>
               </>
             )}
-            {grundrissBlock}
           </View>
         );
       default:
@@ -552,6 +563,15 @@ const styles = StyleSheet.create({
   objDel: { fontSize: 16, marginLeft: spacing.sm },
   scoreRow: { color: colors.textPrimary, fontSize: type.body, marginVertical: 2 },
   tipp: { color: colors.textSecondary, fontSize: type.caption, marginVertical: 2 },
+  begruendung: { color: colors.textSecondary, fontSize: type.body, marginVertical: spacing.sm, lineHeight: 20 },
+  moebelGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.xs },
+  moebelCard: {
+    flexBasis: '47%', flexGrow: 1, backgroundColor: colors.bgSurface, borderRadius: 12,
+    padding: spacing.md, borderWidth: 1, borderColor: colors.border,
+  },
+  moebelName: { color: colors.textPrimary, fontSize: type.body, fontWeight: '700' },
+  moebelMaße: { color: colors.textSecondary, fontSize: type.caption, marginTop: 2 },
+  moebelKauf: { color: colors.accentPrimary, fontSize: type.caption, marginTop: 4, fontWeight: '600' },
   presetRow: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: spacing.sm, gap: 6 },
   presetChip: {
     backgroundColor: colors.bgElevated, borderWidth: 1, borderColor: colors.border,

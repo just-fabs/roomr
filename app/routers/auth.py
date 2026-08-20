@@ -1,22 +1,51 @@
-"""Login-Endpoint: Admin-Zugangsdaten aus .env gegen ein JWT tauschen (Einzelnutzer, KISS)."""
-from fastapi import APIRouter, HTTPException
+"""Login-Endpoint: Admin-Zugangsdaten ODER Geräte-Token aus .env gegen ein JWT tauschen (Einzelnutzer, KISS)."""
+import time
+from collections import defaultdict
+
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
-from app.core.auth import issue_access_token, verify_password
+from app.core.auth import issue_access_token, verify_device_token, verify_password
 from app.settings import settings
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
+# In-Memory-Throttle gegen Brute-Force (Einzelprozess-Deployment, KISS — kein Redis nötig).
+# ponytail: Dict wächst mit jeder neuen IP und wird nie geräumt; bei diesem Single-User-
+# Tailnet-Traffic vernachlässigbar, TTL/Cleanup nachrüsten falls das je ein Problem wird.
+_LOGIN_WINDOW_S = 60
+_LOGIN_MAX_ATTEMPTS = 5
+_login_attempts: dict[str, list[float]] = defaultdict(list)
+
+
+def _check_rate_limit(ip: str) -> None:
+    now = time.monotonic()
+    recent = [t for t in _login_attempts[ip] if now - t < _LOGIN_WINDOW_S]
+    recent.append(now)
+    _login_attempts[ip] = recent
+    if len(recent) > _LOGIN_MAX_ATTEMPTS:
+        raise HTTPException(429, "Zu viele Login-Versuche — kurz warten und erneut probieren")
+
 
 class LoginRequest(BaseModel):
-    username: str
-    password: str
+    username: str | None = None
+    password: str | None = None
+    device_token: str | None = None
 
 
 @router.post("/token")
-def login(body: LoginRequest):
+def login(body: LoginRequest, request: Request):
+    _check_rate_limit(request.client.host if request.client else "unknown")
+
+    if body.device_token:
+        if not verify_device_token(body.device_token):
+            raise HTTPException(401, "Ungültiges Geräte-Token")
+        return {"access_token": issue_access_token(1), "token_type": "bearer"}
+
     if not settings.admin_user or not settings.admin_password_hash:
         raise HTTPException(500, "Admin-Login nicht konfiguriert (ROOMR_ADMIN_USER/-HASH fehlen in .env)")
+    if not body.username or not body.password:
+        raise HTTPException(400, "Benutzername/Passwort oder Geräte-Token erforderlich")
     ok = body.username == settings.admin_user and verify_password(
         body.password, settings.admin_password_salt, settings.admin_password_hash
     )

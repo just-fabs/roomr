@@ -57,3 +57,36 @@ async def test_login_with_wrong_password(raw_client, monkeypatch):
 
     r = await raw_client.post("/api/auth/token", json={"username": "testuser", "password": "wrong"})
     assert r.status_code == 401
+
+
+# ── S2: Geräte-Token als Passwort-Ersatz fürs Mobile-App-Bundle ────────
+async def test_login_with_device_token(raw_client, monkeypatch):
+    from app.settings import settings
+
+    monkeypatch.setattr(settings, "device_token", "supersecret-device-token")
+    r = await raw_client.post("/api/auth/token", json={"device_token": "supersecret-device-token"})
+    assert r.status_code == 200
+    token = r.json()["access_token"]
+    r = await raw_client.get("/api/rooms", headers={"Authorization": f"Bearer {token}"})
+    assert r.status_code == 200
+
+
+async def test_login_with_wrong_device_token(raw_client, monkeypatch):
+    from app.settings import settings
+
+    monkeypatch.setattr(settings, "device_token", "supersecret-device-token")
+    r = await raw_client.post("/api/auth/token", json={"device_token": "falsch"})
+    assert r.status_code == 401
+
+
+# ── S3: In-Memory-Rate-Limit gegen Login-Brute-Force ───────────────────
+async def test_login_rate_limited_after_too_many_attempts(raw_client, monkeypatch):
+    from collections import defaultdict
+    from app.routers import auth as auth_router
+
+    monkeypatch.setattr(auth_router, "_login_attempts", defaultdict(list))  # sauberer Start
+    for _ in range(5):
+        r = await raw_client.post("/api/auth/token", json={"username": "x", "password": "wrong"})
+        assert r.status_code == 401
+    r = await raw_client.post("/api/auth/token", json={"username": "x", "password": "wrong"})
+    assert r.status_code == 429

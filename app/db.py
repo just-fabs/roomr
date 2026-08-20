@@ -29,6 +29,7 @@ class Room(Base):
     eich_referenz_beschreibung = Column(String, default="")
     raum_breite_cm = Column(Float, nullable=True)
     raum_tiefe_cm = Column(Float, nullable=True)
+    raum_maße_manuell = Column(Boolean, default=False)  # True sobald Nutzer die Maße selbst gesetzt hat -> analyze überschreibt nicht mehr
     created_at = Column(DateTime, default=dt.datetime.utcnow)
     photos = relationship("Photo", back_populates="room", cascade="all, delete-orphan")
     objects = relationship("Object", back_populates="room", cascade="all, delete-orphan")
@@ -81,6 +82,7 @@ class Layout(Base):
 def init_db():
     Base.metadata.create_all(engine)
     _migrate_object_source()
+    _migrate_raum_maße_manuell()
 
 
 def _migrate_object_source() -> None:
@@ -95,6 +97,20 @@ def _migrate_object_source() -> None:
         cols = [row[1] for row in conn.exec_driver_sql("PRAGMA table_info(objects)")]
         if "source" not in cols:
             conn.exec_driver_sql("ALTER TABLE objects ADD COLUMN source VARCHAR DEFAULT 'manual'")
+            conn.commit()
+
+
+def _migrate_raum_maße_manuell() -> None:
+    """Kleine Migration: fügt rooms.raum_maße_manuell hinzu, falls die DB älter ist.
+
+    ponytail: Altbestand wird auf False gesetzt — vor der Migration bereits manuell
+    gesetzte Maße werden dadurch beim nächsten analyze()-Lauf einmalig wieder von der
+    KI überschrieben, danach ist der Schutz aktiv. Wirkt sich nur auf Bestandsdaten aus.
+    """
+    with engine.connect() as conn:
+        cols = [row[1] for row in conn.exec_driver_sql("PRAGMA table_info(rooms)")]
+        if "raum_maße_manuell" not in cols:
+            conn.exec_driver_sql("ALTER TABLE rooms ADD COLUMN raum_maße_manuell BOOLEAN DEFAULT 0")
             conn.commit()
 
 

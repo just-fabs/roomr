@@ -25,6 +25,8 @@ interface Props {
   /** Rotation persistiert (per patchObject/rot_deg). Nur echte Backend-IDs. */
   onRotate?: (id: number | string, rot_deg: number) => void | Promise<void>;
   editable?: boolean;
+  /** Ergebnis-Ansicht (Schritt 4/5, UX1): Grundriss leinwandfüllender statt Bearbeitungsgröße. */
+  large?: boolean;
 }
 
 // Letzte Nutzer-Aktion für Undo: vor/nach-Zustand einer Verschiebung ODER Rotation.
@@ -46,19 +48,24 @@ const H_PAD = 64;
 const V_PAD = 260;
 const MAX_PX_PER_CM = 3; // oberer Maßstab (kleine Räume nicht übermäßig aufblasen)
 
-function computePxPerCm(breite_cm: number, tiefe_cm: number): number {
+function computePxPerCm(breite_cm: number, tiefe_cm: number, large = false): number {
   // Fallback, falls Dimensions('window') nicht verfügbar (0/null).
   const window = Dimensions.get('window');
   const viewportB = window?.width || 390;
   const viewportH = window?.height || 700;
-  const dynamicW = (viewportB - H_PAD) / breite_cm;
-  const dynamicH = (viewportH - V_PAD) / tiefe_cm;
-  return Math.min(MAX_PX_PER_CM, Math.max(0.5, Math.min(dynamicW, dynamicH)));
+  // Ergebnis-Ansicht (large): weniger Rand abziehen + höherer Maßstabs-Deckel -> größerer
+  // Grundriss, aber weiterhin durch den Viewport begrenzt (kein horizontales Überlaufen).
+  const hPad = large ? 32 : H_PAD;
+  const vPad = large ? 160 : V_PAD;
+  const cap = large ? MAX_PX_PER_CM * 1.4 : MAX_PX_PER_CM;
+  const dynamicW = (viewportB - hPad) / breite_cm;
+  const dynamicH = (viewportH - vPad) / tiefe_cm;
+  return Math.min(cap, Math.max(0.5, Math.min(dynamicW, dynamicH)));
 }
 
 const ROT_STEP = 15; // Rotation-Schrittweite der Panel-Buttons
 
-export default function GrundrissEditor({ breite_cm, tiefe_cm, objekte, vorschlag, onMove, onRotate, editable = true }: Props) {
+export default function GrundrissEditor({ breite_cm, tiefe_cm, objekte, vorschlag, onMove, onRotate, editable = true, large = false }: Props) {
   const [selected, setSelected] = useState<string | number | null>(null);
   const [posOverride, setPosOverride] = useState<Record<string, { x: number; y: number }>>({});
   const [rotOverride, setRotOverride] = useState<Record<string, number>>({});
@@ -104,7 +111,7 @@ export default function GrundrissEditor({ breite_cm, tiefe_cm, objekte, vorschla
     else if (mode !== 'jetzt') setMode('jetzt'); // Vorschlag verschwunden -> zurück auf "Jetzt" (keine Sackgasse)
   }, [vorschlag]);
 
-  const pxPerCm = computePxPerCm(breite_cm, tiefe_cm);
+  const pxPerCm = computePxPerCm(breite_cm, tiefe_cm, large);
   const w = Math.max(180, breite_cm * pxPerCm);
   const h = Math.max(160, tiefe_cm * pxPerCm);
 
@@ -226,18 +233,18 @@ export default function GrundrissEditor({ breite_cm, tiefe_cm, objekte, vorschla
   return (
     <View style={styles.container}>
       {showToggle && (
-        <View style={styles.segmentRow}>
+        <View style={[styles.segmentRow, large && styles.segmentRowLarge]}>
           <TouchableOpacity
             style={[styles.segment, mode === 'jetzt' && styles.segmentActive]}
             onPress={() => setMode('jetzt')}
           >
-            <Text style={[styles.segmentText, mode === 'jetzt' && styles.segmentTextActive]}>Jetzt</Text>
+            <Text style={[styles.segmentText, large && styles.segmentTextLarge, mode === 'jetzt' && styles.segmentTextActive]}>Jetzt</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={[styles.segment, mode === 'vorschlag' && styles.segmentActive]}
             onPress={() => setMode('vorschlag')}
           >
-            <Text style={[styles.segmentText, mode === 'vorschlag' && styles.segmentTextActive]}>✨ Vorschlag</Text>
+            <Text style={[styles.segmentText, large && styles.segmentTextLarge, mode === 'vorschlag' && styles.segmentTextActive]}>✨ Vorschlag</Text>
           </TouchableOpacity>
         </View>
       )}
@@ -289,9 +296,11 @@ const styles = StyleSheet.create({
   wallLeft: { position: 'absolute', top: 0, bottom: 0, left: 0, width: 3, backgroundColor: colors.wall },
   wallRight: { position: 'absolute', top: 0, bottom: 0, right: 0, width: 3, backgroundColor: colors.wall },
   segmentRow: { flexDirection: 'row', marginBottom: 6, borderRadius: 8, backgroundColor: colors.bgElevated, padding: 2 },
+  segmentRowLarge: { marginBottom: 10, borderRadius: 12, padding: 4 },
   segment: { flex: 1, paddingVertical: 6, paddingHorizontal: 10, alignItems: 'center', borderRadius: 6 },
   segmentActive: { backgroundColor: colors.accentPrimary },
   segmentText: { color: colors.textSecondary, fontSize: 12, fontWeight: '600' },
+  segmentTextLarge: { fontSize: 15 },
   segmentTextActive: { color: '#fff', fontWeight: '700' },
   undoBtn: { backgroundColor: colors.bgElevated, borderRadius: 8, paddingVertical: 6, paddingHorizontal: 12, marginBottom: 6 },
   undoText: { color: colors.textSecondary, fontSize: 12, fontWeight: '600' },

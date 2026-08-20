@@ -13,6 +13,7 @@ class Settings(BaseSettings):
     admin_user: str = ""
     admin_password_salt: str = ""
     admin_password_hash: str = ""
+    device_token: str = ""  # statisches Geräte-Token fürs Mobile-App-Bundle (ersetzt Klartext-Passwort dort)
 
     # Speicher
     upload_dir: str = "/home/fabs/roomr/data/uploads"

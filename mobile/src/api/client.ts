@@ -5,10 +5,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 // SICHERER Zugriff über Tailscale-IP (Zero-Trust). Handy muss im Tailnet sein.
 export const BRIDGE_BASE = 'http://100.126.26.21:8791';
 
-// Einzelnutzer-Login: Roomr läuft nur für ein Gerät im Tailnet, daher die
-// Zugangsdaten fix hier hinterlegt statt eine eigene Login-UI zu bauen.
-const DEVICE_USER = 'fabian';
-const DEVICE_PASSWORD = 'REMOVED_DEVICE_PASSWORD';
+// Einzelnutzer-Login: Roomr läuft nur für ein Gerät im Tailnet. Statt des Admin-Passworts
+// (S2 — stand vorher im Klartext im Repo/App-Bundle) verwendet die App ein separates,
+// serverseitig rotierbares Geräte-Token; das Admin-Passwort existiert nur noch in der
+// Backend-.env. Das Token steht trotzdem im App-Bundle (unvermeidbar ohne eigene Login-UI),
+// kompromittiert bei einem Leak aber nur das Gerät, nicht den Admin-Zugang.
+const DEVICE_TOKEN = 'REMOVED_DEVICE_TOKEN';
 const TOKEN_KEY = 'roomr_token';
 
 let tokenPromise: Promise<string> | null = null;
@@ -17,7 +19,7 @@ async function login(): Promise<string> {
   const res = await fetch(`${BRIDGE_BASE}/api/auth/token`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username: DEVICE_USER, password: DEVICE_PASSWORD }),
+    body: JSON.stringify({ device_token: DEVICE_TOKEN }),
   });
   const body = await res.json().catch(() => null);
   if (!res.ok) throw new Error(body?.error?.message ?? 'Login fehlgeschlagen');
@@ -32,6 +34,11 @@ async function getToken(): Promise<string> {
   }
   return tokenPromise;
 }
+
+// Für <Image uri>: RN kann keinen Authorization-Header mitschicken -> Token als Query-Param
+// (Backend akzeptiert /uploads/... auch so, siehe app/main.py _bearer_token). Refresh im
+// Aufrufer nötig, falls das 1h-Token in der Zwischenzeit abläuft (Bilder neu laden).
+export const getAuthToken = getToken;
 
 export async function api<T = unknown>(path: string, options: RequestInit = {}): Promise<T> {
   const headers = { ...((options.headers as Record<string, string>) || {}) };

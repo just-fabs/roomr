@@ -4,26 +4,49 @@ import os
 from contextlib import asynccontextmanager
 
 import httpx
+import jwt as pyjwt
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
+from app.core.auth import verify_token
+from app.core.uploads import ALLOWED_IMAGE_EXTS
 from app.routers import auth, health, rooms
 from app.settings import settings
 
 
+def _bearer_token(scope) -> str | None:
+    """Bearer-Token aus dem Authorization-Header ODER — weil <Image>/RN keinen Header
+    mitschicken kann — aus dem `token`-Query-Param."""
+    headers = dict(scope.get("headers") or [])
+    auth_header = headers.get(b"authorization")
+    if auth_header and auth_header.startswith(b"Bearer "):
+        return auth_header[len(b"Bearer "):].decode()
+    for part in (scope.get("query_string") or b"").decode().split("&"):
+        if part.startswith("token="):
+            return part[len("token="):]
+    return None
+
+
 class ImageOnlyStaticFiles(StaticFiles):
-    """Liefert unter /uploads nur Bilddateien aus (Whitelist), sonst 404.
+    """Liefert unter /uploads nur Bilddateien an angemeldete Clients aus (S1: sonst
+    wären Foto-URLs im ganzen Tailnet ohne Login abrufbar/enumerierbar).
 
     Pfad-Traversal ist bereits durch StaticFiles selbst verhindert; das hier
-    filtert zusätzlich nach Dateityp, unabhängig davon, was beim Upload landete.
+    filtert zusätzlich nach Dateityp und verlangt ein gültiges JWT (Header oder Query).
     """
-    _ALLOWED_EXT = {".jpg", ".jpeg", ".png", ".webp"}
 
     async def get_response(self, path, scope):
-        if os.path.splitext(path)[1].lower() not in self._ALLOWED_EXT:
+        if os.path.splitext(path)[1].lower() not in ALLOWED_IMAGE_EXTS:
             return PlainTextResponse("Not Found", status_code=404)
+        token = _bearer_token(scope)
+        if not token:
+            return PlainTextResponse("Nicht angemeldet — Token fehlt", status_code=401)
+        try:
+            verify_token(token)
+        except pyjwt.PyJWTError:
+            return PlainTextResponse("Ungültiges oder abgelaufenes Token", status_code=401)
         return await super().get_response(path, scope)
 
 

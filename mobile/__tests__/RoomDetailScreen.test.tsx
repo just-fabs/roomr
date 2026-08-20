@@ -14,6 +14,7 @@ jest.mock('../src/api/client', () => ({
   getRoom: (...a: unknown[]) => mockGetRoom(...a),
   uploadPhoto: (...a: unknown[]) => mockUploadPhoto(...a),
   updateRoom: (...a: unknown[]) => mockUpdateRoom(...a),
+  getAuthToken: () => Promise.resolve('test-token'),
   BRIDGE_BASE: 'http://test',
 }));
 

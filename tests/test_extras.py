@@ -33,7 +33,7 @@ async def test_delete_room_with_relations(client):
     """Löschen entfernt auch Fotos/Objekte (Cascade)."""
     rid = await _mk_room(client, "MitDaten")
     # Foto + Objekt anlegen
-    files = {"file": ("a.jpg", io.BytesIO(b"fake"), "image/jpeg")}
+    files = {"file": ("a.jpg", io.BytesIO(b"\xff\xd8fake"), "image/jpeg")}
     await client.post(f"/api/rooms/{rid}/photos", files=files)
     await client.post(f"/api/rooms/{rid}/objects", json={"name": "Sofa", "breite_cm": 200, "tiefe_cm": 90})
     await client.delete(f"/api/rooms/{rid}")
@@ -115,7 +115,7 @@ async def test_delete_all_rooms(isolated_client):
 
 async def test_delete_all_rooms_removes_relations(isolated_client):
     rid = await _mk_room(isolated_client, "MitFoto")
-    files = {"file": ("a.jpg", io.BytesIO(b"fake"), "image/jpeg")}
+    files = {"file": ("a.jpg", io.BytesIO(b"\xff\xd8fake"), "image/jpeg")}
     await isolated_client.post(f"/api/rooms/{rid}/photos", files=files)
     r = await isolated_client.delete("/api/rooms")
     assert r.json()["deleted"] == 1
@@ -149,7 +149,7 @@ async def test_update_object_clamps_to_room(client):
     vision.analyze_room = _fake_analyze  # type: ignore
 
     rid = await _mk_room(client, "PatchClamp")
-    files = {"file": ("a.jpg", io.BytesIO(b"fake"), "image/jpeg")}
+    files = {"file": ("a.jpg", io.BytesIO(b"\xff\xd8fake"), "image/jpeg")}
     await client.post(f"/api/rooms/{rid}/photos", files=files)
     await client.post(f"/api/rooms/{rid}/update", json={"eich_referenz_cm": 90})
     await client.post(f"/api/rooms/{rid}/analyze")
@@ -171,7 +171,7 @@ async def test_update_object_clamps_to_room_rotated(client):
     vision.analyze_room = _fake_analyze  # type: ignore
 
     rid = await _mk_room(client, "PatchClampRot")
-    files = {"file": ("a.jpg", io.BytesIO(b"fake"), "image/jpeg")}
+    files = {"file": ("a.jpg", io.BytesIO(b"\xff\xd8fake"), "image/jpeg")}
     await client.post(f"/api/rooms/{rid}/photos", files=files)
     await client.post(f"/api/rooms/{rid}/update", json={"eich_referenz_cm": 90})
     await client.post(f"/api/rooms/{rid}/analyze")
@@ -192,7 +192,7 @@ async def test_analyze_allowed_without_eich_when_manual_maße_set(client):
     vision.analyze_room = _fake_analyze  # type: ignore
 
     rid = await _mk_room(client, "OhneEich")
-    files = {"file": ("a.jpg", io.BytesIO(b"fake"), "image/jpeg")}
+    files = {"file": ("a.jpg", io.BytesIO(b"\xff\xd8fake"), "image/jpeg")}
     await client.post(f"/api/rooms/{rid}/photos", files=files)
     await client.post(f"/api/rooms/{rid}/update", json={"raum_breite_cm": 300, "raum_tiefe_cm": 250})
 
@@ -208,7 +208,7 @@ async def test_analyze_preserves_manual_maße_when_ai_returns_no_raum(client):
     vision.analyze_room = _fake_analyze  # type: ignore
 
     rid = await _mk_room(client, "MaßeBleiben")
-    files = {"file": ("a.jpg", io.BytesIO(b"fake"), "image/jpeg")}
+    files = {"file": ("a.jpg", io.BytesIO(b"\xff\xd8fake"), "image/jpeg")}
     await client.post(f"/api/rooms/{rid}/photos", files=files)
     await client.post(f"/api/rooms/{rid}/update", json={"raum_breite_cm": 300, "raum_tiefe_cm": 250})
 
@@ -255,7 +255,7 @@ async def test_reanalyze_preserves_manual_objects(client):
 
     rid = await _mk_room(client, "ManualPreserve")
     await client.post(f"/api/rooms/{rid}/objects", json={"name": "EigenerSchrank", "breite_cm": 60, "tiefe_cm": 40})
-    files = {"file": ("a.jpg", io.BytesIO(b"fake"), "image/jpeg")}
+    files = {"file": ("a.jpg", io.BytesIO(b"\xff\xd8fake"), "image/jpeg")}
     await client.post(f"/api/rooms/{rid}/photos", files=files)
     await client.post(f"/api/rooms/{rid}/update", json={"eich_referenz_cm": 90})
 
@@ -285,7 +285,7 @@ async def test_patch_ai_object_flips_source_to_manual(client):
     vision.analyze_room = _fake_analyze  # type: ignore
 
     rid = await _mk_room(client, "DragPreserve")
-    files = {"file": ("a.jpg", io.BytesIO(b"fake"), "image/jpeg")}
+    files = {"file": ("a.jpg", io.BytesIO(b"\xff\xd8fake"), "image/jpeg")}
     await client.post(f"/api/rooms/{rid}/photos", files=files)
     await client.post(f"/api/rooms/{rid}/update", json={"eich_referenz_cm": 90})
     await client.post(f"/api/rooms/{rid}/analyze")
@@ -315,7 +315,7 @@ async def test_patch_rotation_only_keeps_ai_source(client):
     vision.analyze_room = _fake_analyze  # type: ignore
 
     rid = await _mk_room(client, "RotOnly")
-    files = {"file": ("a.jpg", io.BytesIO(b"fake"), "image/jpeg")}
+    files = {"file": ("a.jpg", io.BytesIO(b"\xff\xd8fake"), "image/jpeg")}
     await client.post(f"/api/rooms/{rid}/photos", files=files)
     await client.post(f"/api/rooms/{rid}/update", json={"eich_referenz_cm": 90})
     await client.post(f"/api/rooms/{rid}/analyze")
@@ -336,12 +336,12 @@ async def test_patch_rotation_only_keeps_ai_source(client):
 # ── /uploads: nur Bilddateien ausgeliefert ─────────────────────────────
 async def test_uploads_serves_uploaded_image(client):
     rid = await _mk_room(client, "UploadServe")
-    files = {"file": ("a.jpg", io.BytesIO(b"fakejpegbytes"), "image/jpeg")}
+    files = {"file": ("a.jpg", io.BytesIO(b"\xff\xd8fakejpegbytes"), "image/jpeg")}
     r = await client.post(f"/api/rooms/{rid}/photos", files=files)
     url = r.json()["url"]
     resp = await client.get(url)
     assert resp.status_code == 200
-    assert resp.content == b"fakejpegbytes"
+    assert resp.content == b"\xff\xd8fakejpegbytes"
 
 
 async def test_uploads_rejects_disallowed_extension(client):
@@ -349,3 +349,92 @@ async def test_uploads_rejects_disallowed_extension(client):
     assert resp.status_code == 404
     resp = await client.get("/uploads/irgendwas.exe")
     assert resp.status_code == 404
+
+
+# ── S1: /uploads verlangt ein gültiges JWT (Header ODER Query-Param) ──
+async def test_uploads_rejects_without_token(client):
+    rid = await _mk_room(client, "UploadNoToken")
+    files = {"file": ("a.jpg", io.BytesIO(b"\xff\xd8fake"), "image/jpeg")}
+    r = await client.post(f"/api/rooms/{rid}/photos", files=files)
+    url = r.json()["url"]
+
+    from app.main import app
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as raw:
+        resp = await raw.get(url)  # kein Authorization-Header
+        assert resp.status_code == 401
+
+
+async def test_uploads_accepts_token_as_query_param(client, auth_headers):
+    """<Image>/React Native kann keinen Authorization-Header mitschicken -> Token per Query-Param."""
+    rid = await _mk_room(client, "UploadQueryToken")
+    files = {"file": ("a.jpg", io.BytesIO(b"\xff\xd8fake"), "image/jpeg")}
+    r = await client.post(f"/api/rooms/{rid}/photos", files=files)
+    url = r.json()["url"]
+    token = auth_headers["Authorization"].removeprefix("Bearer ")
+
+    from app.main import app
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as raw:
+        resp = await raw.get(f"{url}?token={token}")
+        assert resp.status_code == 200
+
+
+# ── S4: Upload-Validierung (Magic-Bytes + Größenlimit) ─────────────────
+async def test_upload_rejects_non_image_content(client):
+    rid = await _mk_room(client, "UploadBadMagic")
+    files = {"file": ("evil.jpg", io.BytesIO(b"#!/bin/sh\necho pwned"), "image/jpeg")}
+    r = await client.post(f"/api/rooms/{rid}/photos", files=files)
+    assert r.status_code == 400
+
+
+async def test_upload_rejects_oversized_file(client):
+    from app.core.uploads import MAX_UPLOAD_BYTES
+    rid = await _mk_room(client, "UploadTooBig")
+    too_big = b"\xff\xd8" + b"0" * MAX_UPLOAD_BYTES
+    files = {"file": ("big.jpg", io.BytesIO(too_big), "image/jpeg")}
+    r = await client.post(f"/api/rooms/{rid}/photos", files=files)
+    assert r.status_code == 400
+
+
+# ── F1: analyze() darf manuell gesetzte Maße nicht mit KI-Werten überschreiben ─
+async def test_analyze_does_not_overwrite_manual_maße_with_ai_values(client):
+    from app.core import vision
+    def _fake_analyze(paths, cm, besch):
+        return {"raum": {"breite_cm": 999.0, "tiefe_cm": 888.0}, "objekte": [], "grundriss": {}}
+    vision.analyze_room = _fake_analyze  # type: ignore
+
+    rid = await _mk_room(client, "ManuelleMaßeGeschützt")
+    files = {"file": ("a.jpg", io.BytesIO(b"\xff\xd8fake"), "image/jpeg")}
+    await client.post(f"/api/rooms/{rid}/photos", files=files)
+    await client.post(f"/api/rooms/{rid}/update", json={"raum_breite_cm": 300, "raum_tiefe_cm": 250})
+
+    r = await client.post(f"/api/rooms/{rid}/analyze")
+    assert r.status_code == 200
+    g = await client.get(f"/api/rooms/{rid}")
+    assert g.json()["raum_breite_cm"] == 300
+    assert g.json()["raum_tiefe_cm"] == 250
+
+
+# ── F2: Raum-Lock serialisiert analyze() und update_object() ──────────
+def test_room_lock_serializes_concurrent_access():
+    import threading
+    import time as _time
+    from app.routers.rooms import _room_lock
+
+    events: list[str] = []
+
+    def worker():
+        with _room_lock(424242):
+            events.append("in")
+            _time.sleep(0.05)
+            events.append("out")
+
+    t1 = threading.Thread(target=worker)
+    t2 = threading.Thread(target=worker)
+    t1.start()
+    _time.sleep(0.01)
+    t2.start()
+    t1.join()
+    t2.join()
+    assert events == ["in", "out", "in", "out"]
