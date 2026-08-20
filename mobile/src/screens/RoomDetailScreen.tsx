@@ -79,6 +79,10 @@ export default function RoomDetailScreen({ route }: RoomDetailNavProps) {
     if (!manualNav.current) setActiveStep(deriveStep());
   }, [room, layoutId, vorschlag, bewertung]);
 
+  // manualNav nur bei Raumwechsel/Mount zurücksetzen — ein Refresh (load()) ist
+  // kein Grund, den Nutzer aus seinem aktuellen Schritt zu reißen.
+  useEffect(() => { manualNav.current = false; }, [roomId]);
+
   function goTo(i: number) {
     const next = Math.max(0, Math.min(STEP_NAMES.length - 1, i));
     manualNav.current = true;
@@ -94,8 +98,6 @@ export default function RoomDetailScreen({ route }: RoomDetailNavProps) {
       setZiel(r.ziel || '');
       setRaumB(r.raum_breite_cm ? String(r.raum_breite_cm) : '');
       setRaumT(r.raum_tiefe_cm ? String(r.raum_tiefe_cm) : '');
-      // nach jedem Backend-Refresh wieder automatisch leiten
-      manualNav.current = false;
     } catch (e) { setMessage((e as Error).message, true); }
   }, [roomId]);
 
@@ -276,6 +278,21 @@ export default function RoomDetailScreen({ route }: RoomDetailNavProps) {
     </View>
   );
 
+  // Grundriss + Vorher/Nachher-Toggle: nicht nur beim Bearbeiten (Schritt 3), auch dort
+  // sichtbar, wo das Ergebnis entsteht — Optimieren (4) und Bewerten (5).
+  const grundrissBlock = hasMaße ? (
+    <GrundrissEditor
+      breite_cm={room.raum_breite_cm!}
+      tiefe_cm={room.raum_tiefe_cm!}
+      objekte={room.objekte}
+      vorschlag={vorschlag ?? undefined}
+      onMove={onObjectMove}
+      onRotate={onObjectRotate}
+    />
+  ) : (
+    <Text style={styles.hint}>Setze zuerst Raum-Maße (Schritt „Eich/Maße“), damit der Grundriss erscheint.</Text>
+  );
+
   // Schritt-Inhalte
   const schrittInhalt = () => {
     switch (activeStep) {
@@ -381,18 +398,7 @@ export default function RoomDetailScreen({ route }: RoomDetailNavProps) {
                 </View>
               )}
             </View>
-            {hasMaße ? (
-              <GrundrissEditor
-                breite_cm={room.raum_breite_cm!}
-                tiefe_cm={room.raum_tiefe_cm!}
-                objekte={room.objekte}
-                vorschlag={vorschlag ?? undefined}
-                onMove={onObjectMove}
-                onRotate={onObjectRotate}
-              />
-            ) : (
-              <Text style={styles.hint}>Setze zuerst Raum-Maße (Schritt „Eich/Maße“), damit der Grundriss erscheint.</Text>
-            )}
+            {grundrissBlock}
           </View>
         );
       case 4: // Optimieren
@@ -424,6 +430,7 @@ export default function RoomDetailScreen({ route }: RoomDetailNavProps) {
             {layoutId !== null && (
               <Text style={styles.hint}>✓ Layout erstellt — weiter zu „Bewerten“ für die KI-Einschätzung.</Text>
             )}
+            {grundrissBlock}
           </View>
         );
       case 5: // Bewerten
@@ -460,6 +467,7 @@ export default function RoomDetailScreen({ route }: RoomDetailNavProps) {
                 <Text style={styles.hint}>Noch kein KI-Layout vorhanden — erst in Schritt „Optimieren“ erzeugen.</Text>
               </>
             )}
+            {grundrissBlock}
           </View>
         );
       default:

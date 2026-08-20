@@ -163,6 +163,62 @@ async def test_update_object_clamps_to_room(client):
     assert body["y"] == 0.0    # negativ -> geklemmt auf 0
 
 
+async def test_update_object_clamps_to_room_rotated(client):
+    """Bei 90°-Rotation ist die Bounding-Box gedreht -> Clamp muss Breite/Tiefe tauschen."""
+    from app.core import vision
+    def _fake_analyze(paths, cm, besch):
+        return {"raum": {"breite_cm": 200.0, "tiefe_cm": 150.0}, "objekte": [], "grundriss": {}}
+    vision.analyze_room = _fake_analyze  # type: ignore
+
+    rid = await _mk_room(client, "PatchClampRot")
+    files = {"file": ("a.jpg", io.BytesIO(b"fake"), "image/jpeg")}
+    await client.post(f"/api/rooms/{rid}/photos", files=files)
+    await client.post(f"/api/rooms/{rid}/update", json={"eich_referenz_cm": 90})
+    await client.post(f"/api/rooms/{rid}/analyze")
+
+    r = await client.post(f"/api/rooms/{rid}/objects", json={"name": "Schrank", "breite_cm": 60, "tiefe_cm": 40})
+    oid = r.json()["id"]
+    # 90° gedreht: die effektive Breite ist jetzt 40 (Tiefe), nicht 60
+    r = await client.patch(f"/api/rooms/{rid}/objects/{oid}", json={"x": 9999, "y": 0, "rot_deg": 90})
+    assert r.status_code == 200
+    assert r.json()["x"] == 160.0  # 200 - 40 (gedrehte Breite = alte Tiefe)
+
+
+async def test_analyze_allowed_without_eich_when_manual_maße_set(client):
+    """Eich-Pflicht entschärft: manuelle Raum-Maße reichen aus, kein hartes 400."""
+    from app.core import vision
+    def _fake_analyze(paths, cm, besch):
+        return {"raum": {}, "objekte": [{"name": "Stuhl", "kategorie": "", "x": 0, "y": 0, "breite_cm": 50, "tiefe_cm": 50}], "grundriss": {}}
+    vision.analyze_room = _fake_analyze  # type: ignore
+
+    rid = await _mk_room(client, "OhneEich")
+    files = {"file": ("a.jpg", io.BytesIO(b"fake"), "image/jpeg")}
+    await client.post(f"/api/rooms/{rid}/photos", files=files)
+    await client.post(f"/api/rooms/{rid}/update", json={"raum_breite_cm": 300, "raum_tiefe_cm": 250})
+
+    r = await client.post(f"/api/rooms/{rid}/analyze")
+    assert r.status_code == 200
+
+
+async def test_analyze_preserves_manual_maße_when_ai_returns_no_raum(client):
+    """analyze darf manuell gesetzte Maße nicht auf None zurücksetzen, wenn die KI keinen raum-Block liefert."""
+    from app.core import vision
+    def _fake_analyze(paths, cm, besch):
+        return {"raum": {}, "objekte": [], "grundriss": {}}
+    vision.analyze_room = _fake_analyze  # type: ignore
+
+    rid = await _mk_room(client, "MaßeBleiben")
+    files = {"file": ("a.jpg", io.BytesIO(b"fake"), "image/jpeg")}
+    await client.post(f"/api/rooms/{rid}/photos", files=files)
+    await client.post(f"/api/rooms/{rid}/update", json={"raum_breite_cm": 300, "raum_tiefe_cm": 250})
+
+    r = await client.post(f"/api/rooms/{rid}/analyze")
+    assert r.status_code == 200
+    g = await client.get(f"/api/rooms/{rid}")
+    assert g.json()["raum_breite_cm"] == 300
+    assert g.json()["raum_tiefe_cm"] == 250
+
+
 # ── _first_free_position (kein Stapel bei (0,0), keine Überlappung) ───
 def test_first_free_position_first_object_at_origin():
     from app.routers.rooms import _first_free_position

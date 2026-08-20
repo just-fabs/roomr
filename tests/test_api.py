@@ -44,11 +44,28 @@ async def test_room_update_eich(client):
     assert r.json()["eich_referenz_cm"] == 90
 
 
+async def test_room_update_persists_manual_maße(client):
+    """RoomUpdate muss raum_breite_cm/raum_tiefe_cm kennen und wirklich persistieren (F3-#2)."""
+    r = await client.post("/api/rooms", json={"name": "Maße"})
+    rid = r.json()["id"]
+    r = await client.post(f"/api/rooms/{rid}/update", json={"raum_breite_cm": 350, "raum_tiefe_cm": 420})
+    assert r.status_code == 200
+    r = await client.get(f"/api/rooms/{rid}")
+    assert r.json()["raum_breite_cm"] == 350
+    assert r.json()["raum_tiefe_cm"] == 420
+
+
 async def test_analyze_requires_photos(client):
     r = await client.post("/api/rooms", json={"name": "OhneFoto"})
     rid = r.json()["id"]
     r = await client.post(f"/api/rooms/{rid}/analyze")
     assert r.status_code == 400  # keine Fotos
+
+
+def test_room_update_schema_knows_raum_maße():
+    from app.routers.rooms import RoomUpdate
+    body = RoomUpdate(raum_breite_cm=350, raum_tiefe_cm=420).dict(exclude_none=True)
+    assert body == {"raum_breite_cm": 350, "raum_tiefe_cm": 420}
 
 
 def test_vision_prompt_has_eich():

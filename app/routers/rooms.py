@@ -31,6 +31,8 @@ class RoomUpdate(BaseModel):
     ziel: str | None = None
     eich_referenz_cm: float | None = None
     eich_referenz_beschreibung: str | None = None
+    raum_breite_cm: float | None = None
+    raum_tiefe_cm: float | None = None
 
 
 class LayoutRequest(BaseModel):
@@ -170,17 +172,21 @@ def update_object(room_id: int, object_id: int, body: ObjectUpdate, dbs: Session
         if obj.source == "ai":
             obj.source = "manual"
         room = dbs.query(db.Room).get(room_id)
-        obj.x, obj.y = _clamp_to_room(obj.x, obj.y, obj.breite_cm, obj.tiefe_cm, room.raum_breite_cm, room.raum_tiefe_cm)
+        obj.x, obj.y = _clamp_to_room(obj.x, obj.y, obj.breite_cm, obj.tiefe_cm, room.raum_breite_cm, room.raum_tiefe_cm, obj.rot_deg)
     dbs.commit()
     dbs.refresh(obj)
     return {"id": obj.id, "x": obj.x, "y": obj.y, "rot_deg": obj.rot_deg}
 
 
-def _clamp_to_room(x, y, w, h, room_w, room_h):
+def _clamp_to_room(x, y, w, h, room_w, room_h, rot_deg: float = 0.0):
     """Hält ein Objekt innerhalb der Raumgrenzen (Defense-in-Depth zum Client-Clamp).
 
-    Ohne bekannte Raummaße nur gegen negative Koordinaten sichern.
+    Ohne bekannte Raummaße nur gegen negative Koordinaten sichern. Bei ~90°/270°
+    Rotation ist die Bounding-Box gedreht -> Breite/Tiefe tauschen (sanfter
+    Fallback, deckt nur rechtwinklige Drehungen ab).
     """
+    if rot_deg and round(rot_deg) % 180 == 90:
+        w, h = h, w
     max_x = max(0.0, room_w - w) if room_w else None
     max_y = max(0.0, room_h - h) if room_h else None
     cx = min(max_x, max(0.0, x)) if max_x is not None else max(0.0, x)
@@ -261,15 +267,19 @@ def analyze(room_id: int, dbs: Session = _db()):
     r = dbs.query(db.Room).get(room_id)
     if not r or not r.photos:
         raise HTTPException(400, "Raum ohne Fotos — erst hochladen")
-    if not r.eich_referenz_cm:
-        raise HTTPException(400, "Eich-Referenz fehlt — erst setzen")
+    hat_manuelle_maße = bool(r.raum_breite_cm and r.raum_tiefe_cm)
+    if not r.eich_referenz_cm and not hat_manuelle_maße:
+        raise HTTPException(400, "Eich-Referenz fehlt — erst setzen oder Raum-Maße manuell eingeben")
     image_paths = [os.path.join(settings.upload_dir, os.path.basename(p.url)) for p in r.photos]
-    result = vision.analyze_room(image_paths, r.eich_referenz_cm, r.eich_referenz_beschreibung)
+    result = vision.analyze_room(image_paths, r.eich_referenz_cm or 0, r.eich_referenz_beschreibung)
 
-    # Raummaße speichern
-    raum = result.get("raum", {})
-    r.raum_breite_cm = raum.get("breite_cm")
-    r.raum_tiefe_cm = raum.get("tiefe_cm")
+    # Raummaße nur überschreiben, wenn die KI tatsächlich einen raum-Block liefert —
+    # sonst bleiben manuell gesetzte Maße erhalten statt auf None zu springen (Sackgasse).
+    raum = result.get("raum") or {}
+    if raum.get("breite_cm"):
+        r.raum_breite_cm = raum.get("breite_cm")
+    if raum.get("tiefe_cm"):
+        r.raum_tiefe_cm = raum.get("tiefe_cm")
 
     # Objekte speichern — KEINE Duplikate bei wiederholter Analyse.
     # Re-Analyse ersetzt nur die zuvor KI-erkannten Objekte (source='ai'); manuell
@@ -287,7 +297,8 @@ def analyze(room_id: int, dbs: Session = _db()):
         )
         dbs.add(obj)
     dbs.commit()
-    return {"ok": True, "raum": raum, "objekte": result.get("objekte", []), "grundriss": result.get("grundriss", {})}
+    return {"ok": True, "raum": {"breite_cm": r.raum_breite_cm, "tiefe_cm": r.raum_tiefe_cm},
+            "objekte": result.get("objekte", []), "grundriss": result.get("grundriss", {})}
 
 
 # ── Layout-Vorschlag + Bewertung ──────────────────────────────────────
@@ -303,7 +314,7 @@ def suggest(room_id: int, body: LayoutRequest, dbs: Session = _db()):
     if not bw or not th:
         raise HTTPException(400, "Raummaße unbekannt — erst analysieren oder Eich-Referenz+Fotos setzen")
 
-    objekte = [{"name": o.name, "x": o.x, "y": o.y, "breite_cm": o.breite_cm, "tiefe_cm": o.tiefe_cm} for o in r.objects]
+    objekte = [{"name": o.name, "x": o.x, "y": o.y, "breite_cm": o.breite_cm, "tiefe_cm": o.tiefe_cm, "rot_deg": o.rot_deg} for o in r.objects]
     result = vision.suggest_layout(bw, th, objekte, body.ziel or r.ziel)
     layout = result.get("layout", [])
     layout_rec = db.Layout(room_id=room_id, name=f"KI-{len(r.layouts)+1}", ist_kI=True, objects_json=layout,

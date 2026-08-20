@@ -114,8 +114,11 @@ export default function GrundrissEditor({ breite_cm, tiefe_cm, objekte, vorschla
   // Selected-Panel nur im echten Bearbeitungsmodus (Jetzt + editable) auf echte Objekte.
   const selectedObj = dragEnabled ? (objekte.find((o) => o.id === selected) ?? null) : null;
 
-  // Objekt innerhalb der Raum-Wände (inkl. Breite/Höhe) halten
-  function clampPx(px: number, py: number, ow: number, oh: number) {
+  // Objekt innerhalb der Raum-Wände (inkl. Breite/Höhe) halten. Bei ~90°/270°
+  // Rotation ist die Bounding-Box gedreht -> Breite/Tiefe für den Clamp tauschen
+  // (sanfter Fallback, deckt nur rechtwinklige Drehungen ab).
+  function clampPx(px: number, py: number, ow: number, oh: number, rot = 0) {
+    if (Math.round(rot) % 180 === 90) [ow, oh] = [oh, ow];
     const maxX = Math.max(3, w - ow - 3);
     const maxY = Math.max(3, h - oh - 3);
     return {
@@ -178,12 +181,12 @@ export default function GrundrissEditor({ breite_cm, tiefe_cm, objekte, vorschla
       },
       onPanResponderMove: (_evt, g) => {
         const origin = originRef.current[key] ?? base;
-        const c = clampPx(origin.x + g.dx, origin.y + g.dy, ow, oh);
+        const c = clampPx(origin.x + g.dx, origin.y + g.dy, ow, oh, rot);
         setPosOverride((p) => ({ ...p, [key]: c }));
       },
       onPanResponderRelease: async (_evt, g) => {
         const origin = originRef.current[key] ?? base;
-        const c = clampPx(origin.x + g.dx, origin.y + g.dy, ow, oh);
+        const c = clampPx(origin.x + g.dx, origin.y + g.dy, ow, oh, rot);
         setPosOverride((p) => ({ ...p, [key]: c }));
         const beforePx = beforeRef.current[key] ?? origin;
         try {
