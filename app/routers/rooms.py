@@ -44,6 +44,12 @@ class ObjectCreate(BaseModel):
     hoehe_cm: float | None = None
 
 
+class ObjectUpdate(BaseModel):
+    x: float | None = None
+    y: float | None = None
+    rot_deg: float | None = None
+
+
 def _db():
     return Depends(db.get_db)
 
@@ -134,14 +140,70 @@ def create_object(room_id: int, body: ObjectCreate, dbs: Session = _db()):
     r = dbs.query(db.Room).get(room_id)
     if not r:
         raise HTTPException(404, "Raum nicht gefunden")
+    x, y = _first_free_position(
+        r.objects, body.breite_cm or 100.0, body.tiefe_cm or 100.0,
+        r.raum_breite_cm, r.raum_tiefe_cm,
+    )
     obj = db.Object(
         room_id=room_id, name=body.name, kategorie=body.kategorie,
-        x=0, y=0, breite_cm=body.breite_cm, tiefe_cm=body.tiefe_cm, hoehe_cm=body.hoehe_cm,
+        x=x, y=y, breite_cm=body.breite_cm, tiefe_cm=body.tiefe_cm, hoehe_cm=body.hoehe_cm,
     )
     dbs.add(obj)
     dbs.commit()
     dbs.refresh(obj)
-    return {"id": obj.id, "name": obj.name, "breite_cm": obj.breite_cm, "tiefe_cm": obj.tiefe_cm}
+    return {"id": obj.id, "name": obj.name, "breite_cm": obj.breite_cm, "tiefe_cm": obj.tiefe_cm,
+            "x": obj.x, "y": obj.y}
+
+
+@router.patch("/rooms/{room_id}/objects/{object_id}")
+def update_object(room_id: int, object_id: int, body: ObjectUpdate, dbs: Session = _db()):
+    obj = dbs.query(db.Object).filter(db.Object.id == object_id, db.Object.room_id == room_id).first()
+    if not obj:
+        raise HTTPException(404, "Objekt nicht gefunden")
+    for k, v in body.dict(exclude_none=True).items():
+        setattr(obj, k, v)
+    dbs.commit()
+    dbs.refresh(obj)
+    return {"id": obj.id, "x": obj.x, "y": obj.y, "rot_deg": obj.rot_deg}
+
+
+def _first_free_position(objects, w: float, h: float, room_w, room_h, gap: float = 20.0):
+    """Findet die nächste freie Raster-Zelle für ein neues Manual-Objekt.
+
+    Verhindert, dass alle manuellen Objekte links oben (0,0) stapeln.
+    Packt achsen-parallel dicht (Schritt = Objektgröße + Lücke), überspringt
+    Zellen, die mit bestehenden Objekten überlappen. Fallback: rechts neben
+    dem bisherigen Maximal-Ausmaß.
+    """
+    if not objects:
+        return 0.0, 0.0
+    # Raumgrenzen: falls nicht durch Analyse bekannt, großzügig herleiten
+    if not room_w:
+        room_w = max((o.x + o.breite_cm for o in objects), default=400.0) * 1.5 + w
+    if not room_h:
+        room_h = max((o.y + o.tiefe_cm for o in objects), default=300.0) * 1.5 + h
+    step_w = max(w, 1.0) + gap
+    step_h = max(h, 1.0) + gap
+    grid_y = 0.0
+    while grid_y + h <= room_h:
+        grid_x = 0.0
+        while grid_x + w <= room_w:
+            if not _overlaps(objects, grid_x, grid_y, w, h):
+                return grid_x, grid_y
+            grid_x += step_w
+        grid_y += step_h
+    # kein Platz im Raster → rechts neben das bisherige Maximum
+    max_x = max((o.x + o.breite_cm for o in objects), default=0.0)
+    return max_x + gap, 0.0
+
+
+def _overlaps(objects, nx, ny, w, h, eps: float = 1.0) -> bool:
+    for o in objects:
+        ob = max(o.breite_cm or 0.0, 1.0)
+        ot = max(o.tiefe_cm or 0.0, 1.0)
+        if nx < o.x + ob - eps and nx + w - eps > o.x and ny < o.y + ot - eps and ny + h - eps > o.y:
+            return True
+    return False
 
 
 @router.delete("/rooms/{room_id}/objects/{object_id}")
@@ -188,7 +250,17 @@ def analyze(room_id: int, dbs: Session = _db()):
     r.raum_breite_cm = raum.get("breite_cm")
     r.raum_tiefe_cm = raum.get("tiefe_cm")
 
-    # Objekte speichern
+    # Objekte speichern — KEINE Duplikate bei wiederholter Analyse.
+    # Entscheidung: Re-Analyse ersetzt den kompletten Objekt-Bestand des Raums
+    # (vollständiger "Digitalisierungs"-Lauf). Vor dem Einfügen der frisch
+    # erkannten Objekte werden alle bestehenden Objekte des Raums gelöscht,
+    # damit jedes Möbel nicht pro Lauf doppelt landet. Konsequenz: manuelle
+    # Objekte, die der Nutzer vor der Re-Analyse hinzugefügt hat, gehen dabei
+    # verloren (muss nach Re-Analyse neu gesetzt werden) — akzeptiert für
+    # einfaches, duplikatfreies Verhalten; folgen manuell nach dem Re-Run.
+    for existing in list(r.objects):
+        dbs.delete(existing)
+
     for o in result.get("objekte", []):
         obj = db.Object(
             room_id=room_id, name=o.get("name", "Objekt"), kategorie=o.get("kategorie", ""),

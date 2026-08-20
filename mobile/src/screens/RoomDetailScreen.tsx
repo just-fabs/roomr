@@ -3,10 +3,20 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet, TextInput, Image, ActivityIndicator, Modal, Alert } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
-import { getRoom, uploadPhoto, updateRoom, analyzeRoom, suggestLayout, evaluateLayout, addObject, deleteObject, RoomDTO, BRIDGE_BASE } from '../api/client';
+import { getRoom, uploadPhoto, updateRoom, analyzeRoom, suggestLayout, evaluateLayout, addObject, deleteObject, moveObject, RoomDTO, BRIDGE_BASE } from '../api/client';
 import GrundrissEditor from '../components/GrundrissEditor';
 import { colors, spacing, type } from '../theme';
 import type { RoomDetailNavProps } from '../types';
+import type { GrundrissObject } from '../components/GrundrissEditor';
+
+// F3 Maßstab-Presets: bekannte Längen füllen Eich-Felder (nur 'Eigene Länge' bleibt Freitext)
+const EICH_PRESETS: { label: string; cm: number | null; beschreibung: string }[] = [
+  { label: 'Türbreite 80cm', cm: 80, beschreibung: 'Türbreite' },
+  { label: 'Steckdose 8,5cm', cm: 8.5, beschreibung: 'Steckdose' },
+  { label: 'A4 quer 29,7cm', cm: 29.7, beschreibung: 'A4-Blatt quer' },
+  { label: 'Fliese 30cm', cm: 30, beschreibung: 'Fliese' },
+  { label: 'Eigene Länge', cm: null, beschreibung: '' },
+];
 
 export default function RoomDetailScreen({ route }: RoomDetailNavProps) {
   const { roomId } = route.params;
@@ -16,9 +26,17 @@ export default function RoomDetailScreen({ route }: RoomDetailNavProps) {
   const [ziel, setZiel] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  const [msgError, setMsgError] = useState(false);
   const [layoutId, setLayoutId] = useState<number | null>(null);
+  const [vorschlag, setVorschlag] = useState<GrundrissObject[] | null>(null);
   const [bewertung, setBewertung] = useState<any>(null);
   const [fullPhoto, setFullPhoto] = useState<string | null>(null);
+
+  // Fehler rot (statusError), Erfolg/Info neutral
+  function setMessage(text: string | null, isError = false) {
+    setMsg(text);
+    setMsgError(isError);
+  }
 
   // Objekt-Eingabe
   const [objName, setObjName] = useState('');
@@ -32,57 +50,67 @@ export default function RoomDetailScreen({ route }: RoomDetailNavProps) {
       setEich(r.eich_referenz_cm ? String(r.eich_referenz_cm) : '');
       setEichBesch(r.eich_referenz_beschreibung || '');
       setZiel(r.ziel || '');
-    } catch (e) { setMsg((e as Error).message); }
+    } catch (e) { setMessage((e as Error).message, true); }
   }, [roomId]);
 
   useEffect(() => { load(); }, [load]);
 
   async function pickPhoto() {
     const perm = await ImagePicker.requestCameraPermissionsAsync();
-    if (!perm.granted) return setMsg('Kamera-Zugriff verweigert');
+    if (!perm.granted) return setMessage('Kamera-Zugriff verweigert', true);
     const res = await ImagePicker.launchCameraAsync({ quality: 0.7 });
     if (!res.canceled && res.assets[0]) {
       try {
         await uploadPhoto(roomId, res.assets[0].uri);
         await load();
-        setMsg('Foto hochgeladen ✓');
-      } catch (e) { setMsg((e as Error).message); }
+        setMessage('Foto hochgeladen ✓');
+      } catch (e) { setMessage((e as Error).message, true); }
     }
   }
 
   async function pickFromGallery() {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted) return setMsg('Galerie-Zugriff verweigert');
+    if (!perm.granted) return setMessage('Galerie-Zugriff verweigert', true);
     const res = await ImagePicker.launchImageLibraryAsync({ quality: 0.7, allowsMultipleSelection: true, mediaTypes: ['images'] });
     if (res.canceled || res.assets.length === 0) return;
-    let ok = 0;
-    for (const asset of res.assets) {
+    const total = res.assets.length;
+    let uploaded = 0;
+    let failed = 0;
+    for (let i = 0; i < total; i++) {
+      const asset = res.assets[i];
       try {
         await uploadPhoto(roomId, asset.uri);
-        ok++;
-      } catch (e) { setMsg(`Fehler bei Foto ${ok + 1}/${res.assets.length}: ${(e as Error).message}`); }
+        uploaded++;
+      } catch (e) {
+        failed++;
+        setMessage(`Fehler bei Foto ${i + 1}/${total}: ${(e as Error).message}`, true);
+      }
     }
     await load();
-    if (ok === res.assets.length) setMsg(`${ok} Foto(s) hochgeladen ✓`);
+    if (failed > 0) {
+      setMessage(`${uploaded}/${total} Foto(s) hochgeladen, ${failed} fehlgeschlagen${uploaded > 0 ? ' ✓' : ''}`, failed === total);
+    } else {
+      setMessage(`${uploaded} Foto(s) hochgeladen ✓`);
+    }
   }
 
   async function saveEich() {
     try {
       await updateRoom(roomId, { eich_referenz_cm: parseFloat(eich) || null, eich_referenz_beschreibung: eichBesch });
       await updateRoom(roomId, { ziel });
-      setMsg('Eich-Referenz + Ziel gespeichert');
-    } catch (e) { setMsg((e as Error).message); }
+      setMessage('Eich-Referenz + Ziel gespeichert');
+    } catch (e) { setMessage((e as Error).message, true); }
   }
 
   async function saveObject() {
     const b = parseFloat(objB), t = parseFloat(objT);
-    if (!objName.trim() || !b || !t) return setMsg('Objekt-Name, Breite und Tiefe angeben');
+    if (!objName.trim() || !b || !t) return setMessage('Objekt-Name, Breite und Tiefe angeben', true);
     try {
       await addObject(roomId, { name: objName.trim(), breite_cm: b, tiefe_cm: t });
       setObjName(''); setObjB(''); setObjT('');
       await load();
-      setMsg('Objekt hinzugefügt ✓');
-    } catch (e) { setMsg((e as Error).message); }
+      setMessage('Objekt hinzugefügt ✓');
+    } catch (e) { setMessage((e as Error).message, true); }
   }
 
   function confirmDelObject(id: number, name: string) {
@@ -93,30 +121,50 @@ export default function RoomDetailScreen({ route }: RoomDetailNavProps) {
   }
 
   async function doAnalyze() {
-    setBusy(true); setMsg('KI digitalisiert…');
+    setBusy(true); setMessage('KI digitalisiert…');
     try {
       await analyzeRoom(roomId);
       await load();
-      setMsg('Digitalisierung fertig — Top-Down-Grundriss erstellt ✓');
-    } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
+      setMessage('Digitalisierung fertig — Top-Down-Grundriss erstellt ✓');
+    } catch (e) { setMessage((e as Error).message, true); } finally { setBusy(false); }
   }
 
   async function doSuggest() {
-    setBusy(true); setMsg('KI erstellt optimales Layout…');
+    setBusy(true); setMessage('KI erstellt optimales Layout…');
     try {
       const r = await suggestLayout(roomId, ziel);
       setLayoutId(r.layout_id);
-      setMsg('Layout erstellt! Bewerte jetzt');
-    } catch (e) { setMsg(`Vorschlag fehlgeschlagen: ${(e as Error).message}`); } finally { setBusy(false); }
+      // layout[]-Objekte als Vorschlag für den Vorher/Nachher-Schalter im Editor merken
+      setVorschlag((r.layout || []).map((o, i) => ({
+        id: `vorschlag-${i}`,
+        name: o.name,
+        x: o.x, y: o.y,
+        breite_cm: o.breite_cm, tiefe_cm: o.tiefe_cm,
+        is_neu_vorschlag: true,
+      })));
+      setMessage('Layout erstellt! Bewerte jetzt');
+    } catch (e) { setMessage(`Vorschlag fehlgeschlagen: ${(e as Error).message}`, true); } finally { setBusy(false); }
   }
 
   async function doEvaluate() {
-    if (!layoutId) return setMsg('Erst KI-Layout erstellen');
+    if (!layoutId) return setMessage('Erst KI-Layout erstellen', true);
     setBusy(true);
     try {
       const r = await evaluateLayout(layoutId, ziel);
       setBewertung(r.bewertung);
-    } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
+    } catch (e) { setMessage((e as Error).message, true); } finally { setBusy(false); }
+  }
+
+  // Drag-Persistenz: nur echte Raum-Objekte (numerische IDs) per PATCH sichern.
+  // KI-Vorschläge sind temporär und haben keine Backend-ID -> nicht persistieren.
+  async function onObjectMove(id: number | string, x_cm: number, y_cm: number) {
+    if (typeof id !== 'number') return;
+    try {
+      await moveObject(roomId, id, Math.round(x_cm), Math.round(y_cm));
+    } catch (e) {
+      // Robust gegen fehlendes Backend-PATCH: still schlucken, Editor bleibt bedienbar.
+      void e;
+    }
   }
 
   if (!room) return <View style={styles.screen}><ActivityIndicator color={colors.accentPrimary} /></View>;
@@ -124,7 +172,7 @@ export default function RoomDetailScreen({ route }: RoomDetailNavProps) {
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <Text style={styles.header}>{room.name}</Text>
-      {msg ? <Text style={styles.msg}>{msg}</Text> : null}
+      {msg ? <Text style={[styles.msg, msgError && styles.msgError]}>{msg}</Text> : null}
 
       {/* Fotos: Aufnahme + Previews */}
       <TouchableOpacity style={styles.btn} onPress={pickPhoto}>
@@ -150,6 +198,17 @@ export default function RoomDetailScreen({ route }: RoomDetailNavProps) {
       <View style={styles.card}>
         <Text style={styles.cardTitle2}>Eich-Referenz</Text>
         <Text style={styles.caption}>Eine bekannte Länge gibt der KI den Maßstab.</Text>
+        <View style={styles.presetRow}>
+          {EICH_PRESETS.map((p) => (
+            <TouchableOpacity
+              key={p.label}
+              style={[styles.presetChip, p.cm !== null && styles.presetChipAccent]}
+              onPress={() => { if (p.cm !== null) { setEich(String(p.cm)); setEichBesch(p.beschreibung); } }}
+            >
+              <Text style={[styles.presetText, p.cm !== null && styles.presetTextAccent]}>{p.label}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
         <TextInput style={styles.input} value={eich} onChangeText={setEich} placeholder="Länge in cm (z.B. 90)" keyboardType="numeric" placeholderTextColor={colors.textMuted} />
         <TextInput style={styles.input} value={eichBesch} onChangeText={setEichBesch} placeholder="worauf? z.B. Türbreite" placeholderTextColor={colors.textMuted} />
         <Text style={[styles.cardTitle2, { marginTop: spacing.md }]}>Raum-Ziel</Text>
@@ -197,7 +256,8 @@ export default function RoomDetailScreen({ route }: RoomDetailNavProps) {
           breite_cm={room.raum_breite_cm}
           tiefe_cm={room.raum_tiefe_cm}
           objekte={room.objekte}
-          onMove={(_id) => {}}
+          vorschlag={vorschlag ?? undefined}
+          onMove={onObjectMove}
         />
       )}
 
@@ -219,6 +279,14 @@ export default function RoomDetailScreen({ route }: RoomDetailNavProps) {
           <Text style={styles.scoreRow}>🎨 Ästhetik: {bewertung.aesthetik}/100</Text>
           <Text style={[styles.scoreRow, { fontWeight: '700' }]}>Gesamt: {bewertung.gesamt}/100</Text>
           <Text style={styles.caption}>{bewertung.kommentar}</Text>
+          {Array.isArray(bewertung.tipps) && bewertung.tipps.length > 0 && (
+            <>
+              <Text style={[styles.caption, { fontWeight: '700', marginTop: spacing.xs }]}>💡 Tipps</Text>
+              {bewertung.tipps.map((t: string, i: number) => (
+                <Text key={i} style={styles.tipp}>• {t}</Text>
+              ))}
+            </>
+          )}
         </View>
       )}
 
@@ -238,6 +306,7 @@ const styles = StyleSheet.create({
   content: { padding: spacing.lg, paddingBottom: 60 },
   header: { color: colors.textPrimary, fontSize: type.heading, fontWeight: '700', marginBottom: spacing.md },
   msg: { color: colors.textSecondary, marginBottom: spacing.md, fontSize: type.caption },
+  msgError: { color: colors.statusError, fontWeight: '600' },
   hint: { color: colors.textMuted, fontSize: type.caption, marginVertical: spacing.sm },
   sectionLabel: { color: colors.textSecondary, fontSize: type.caption, marginTop: spacing.md, marginBottom: 4 },
   card: { backgroundColor: colors.bgSurface, borderRadius: 12, padding: spacing.lg, marginVertical: spacing.sm, borderWidth: 1, borderColor: colors.border },
@@ -255,6 +324,15 @@ const styles = StyleSheet.create({
   objText: { color: colors.textPrimary, fontSize: type.body, flex: 1 },
   objDel: { fontSize: 16, marginLeft: spacing.sm },
   scoreRow: { color: colors.textPrimary, fontSize: type.body, marginVertical: 2 },
+  tipp: { color: colors.textSecondary, fontSize: type.caption, marginVertical: 2 },
+  presetRow: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: spacing.sm, gap: 6 },
+  presetChip: {
+    backgroundColor: colors.bgElevated, borderWidth: 1, borderColor: colors.border,
+    borderRadius: 14, paddingHorizontal: 10, paddingVertical: 5, marginBottom: 4,
+  },
+  presetChipAccent: { backgroundColor: colors.accentSubtle, borderColor: colors.accentPrimary },
+  presetText: { color: colors.textSecondary, fontSize: type.caption },
+  presetTextAccent: { color: colors.textPrimary, fontWeight: '600' },
   modal: { flex: 1, backgroundColor: 'rgba(0,0,0,0.92)', justifyContent: 'center', alignItems: 'center' },
   fullImg: { width: '100%', height: '80%' },
   modalClose: { color: colors.textPrimary, marginTop: spacing.lg, fontSize: type.body },

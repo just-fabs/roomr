@@ -1,10 +1,10 @@
 // Grundriss-Editor: Top-Down-Anzeige + Drag&Drop der Objekte (View/absolute-Positionierung)
 /* eslint-disable */
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, PanResponder } from 'react-native';
+import { View, Text, StyleSheet, PanResponder, Dimensions, TouchableOpacity } from 'react-native';
 import { colors } from '../theme';
 
-interface GrundrissObject {
+export interface GrundrissObject {
   id: number | string;
   name: string;
   x: number;    // cm
@@ -18,24 +18,52 @@ interface Props {
   breite_cm: number;
   tiefe_cm: number;
   objekte: GrundrissObject[];
+  /** KI-Vorschlags-Layout (layout[] aus suggestLayout). Stellt 'Vorschlag'-Segmentschalter bereit. */
+  vorschlag?: GrundrissObject[];
   onMove?: (id: number | string, x_cm: number, y_cm: number) => void;
   editable?: boolean;
 }
 
-const PX_PER_CM = 3; // Maßstab
+// Horizontal wegfallende Breite: Screen-padding + Container-padding + Wandrand (beidseitig)
+const H_PAD = 64;
+const MAX_PX_PER_CM = 3; // oberer Maßstab (kleine Räume nicht übermäßig aufblasen)
 
-export default function GrundrissEditor({ breite_cm, tiefe_cm, objekte, onMove, editable = true }: Props) {
+function computePxPerCm(breite_cm: number): number {
+  // Fallback auf Breite, falls Dimensions('window') nicht verfügbar (0/Frustration).
+  const windowWidth = Dimensions.get('window')?.width || 390;
+  const viewportB = windowWidth > 0 ? windowWidth : 390;
+  const dynamic = (viewportB - H_PAD) / breite_cm;
+  return Math.min(MAX_PX_PER_CM, Math.max(0.5, dynamic));
+}
+
+export default function GrundrissEditor({ breite_cm, tiefe_cm, objekte, vorschlag, onMove, editable = true }: Props) {
   const [selected, setSelected] = useState<string | number | null>(null);
   const [posOverride, setPosOverride] = useState<Record<string, { x: number; y: number }>>({});
+  const [mode, setMode] = useState<'jetzt' | 'vorschlag'>('jetzt');
 
-  const w = Math.max(180, breite_cm * PX_PER_CM);
-  const h = Math.max(160, tiefe_cm * PX_PER_CM);
+  const pxPerCm = computePxPerCm(breite_cm);
+  const w = Math.max(180, breite_cm * pxPerCm);
+  const h = Math.max(160, tiefe_cm * pxPerCm);
+
+  const showToggle = !!vorschlag && vorschlag.length > 0;
+  const aktuell = mode === 'vorschlag' && vorschlag ? vorschlag : objekte;
+
+  // Objekt innerhalb der Raum-Wände (inkl. Breite/Höhe) halten
+  function clampPx(px: number, py: number, ow: number, oh: number) {
+    const maxX = Math.max(3, w - ow - 3);
+    const maxY = Math.max(3, h - oh - 3);
+    return {
+      x: Math.min(maxX, Math.max(3, px)),
+      y: Math.min(maxY, Math.max(3, py)),
+    };
+  }
 
   function renderObject(o: GrundrissObject) {
     const key = String(o.id);
-    const base = posOverride[key] ?? { x: o.x * PX_PER_CM, y: o.y * PX_PER_CM };
-    const ow = Math.max(12, o.breite_cm * PX_PER_CM);
-    const oh = Math.max(8, o.tiefe_cm * PX_PER_CM);
+    const start = { x: o.x * pxPerCm, y: o.y * pxPerCm };
+    const base = posOverride[key] ?? start;
+    const ow = Math.max(12, o.breite_cm * pxPerCm);
+    const oh = Math.max(8, o.tiefe_cm * pxPerCm);
     const isSel = selected === o.id;
 
     const pan = PanResponder.create({
@@ -43,12 +71,13 @@ export default function GrundrissEditor({ breite_cm, tiefe_cm, objekte, onMove, 
       onMoveShouldSetPanResponder: () => editable,
       onPanResponderGrant: () => setSelected(o.id),
       onPanResponderMove: (_evt, g) => {
-        setPosOverride((p) => ({ ...p, [key]: { x: base.x + g.dx, y: base.y + g.dy } }));
+        const c = clampPx(start.x + g.dx, start.y + g.dy, ow, oh);
+        setPosOverride((p) => ({ ...p, [key]: c }));
       },
       onPanResponderRelease: (_evt, g) => {
-        const nx = base.x + g.dx, ny = base.y + g.dy;
-        setPosOverride((p) => ({ ...p, [key]: { x: nx, y: ny } }));
-        onMove?.(o.id, nx / PX_PER_CM, ny / PX_PER_CM);
+        const c = clampPx(start.x + g.dx, start.y + g.dy, ow, oh);
+        setPosOverride((p) => ({ ...p, [key]: c }));
+        onMove?.(o.id, c.x / pxPerCm, c.y / pxPerCm);
       },
     });
 
@@ -71,6 +100,22 @@ export default function GrundrissEditor({ breite_cm, tiefe_cm, objekte, onMove, 
 
   return (
     <View style={styles.container}>
+      {showToggle && (
+        <View style={styles.segmentRow}>
+          <TouchableOpacity
+            style={[styles.segment, mode === 'jetzt' && styles.segmentActive]}
+            onPress={() => setMode('jetzt')}
+          >
+            <Text style={[styles.segmentText, mode === 'jetzt' && styles.segmentTextActive]}>Jetzt</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.segment, mode === 'vorschlag' && styles.segmentActive]}
+            onPress={() => setMode('vorschlag')}
+          >
+            <Text style={[styles.segmentText, mode === 'vorschlag' && styles.segmentTextActive]}>✨ Vorschlag</Text>
+          </TouchableOpacity>
+        </View>
+      )}
       <View style={[styles.floor, { width: w, height: h }]}>
         {/* Wandrahmen */}
         <View style={styles.wallTop} />
@@ -80,10 +125,10 @@ export default function GrundrissEditor({ breite_cm, tiefe_cm, objekte, onMove, 
         {/* Raum-Maße */}
         <Text style={[styles.dim, styles.dimW]}>{Math.round(breite_cm)} cm</Text>
         <Text style={[styles.dim, styles.dimH]}>{Math.round(tiefe_cm)} cm</Text>
-        {/* Objekte */}
-        {objekte.map(renderObject)}
+        {/* Objekte (Jetzt bzw. Vorschlag) */}
+        {aktuell.map(renderObject)}
       </View>
-      <Text style={styles.scaleLabel}>Maßstab 1 cm = {PX_PER_CM} px · Objekte ziehen zum Verschieben</Text>
+      <Text style={styles.scaleLabel}>Maßstab 1 cm ≈ {pxPerCm.toFixed(2)} px · Objekte ziehen zum Verschieben</Text>
     </View>
   );
 }
@@ -95,6 +140,11 @@ const styles = StyleSheet.create({
   wallBottom: { position: 'absolute', bottom: 0, left: 0, right: 0, height: 3, backgroundColor: colors.wall },
   wallLeft: { position: 'absolute', top: 0, bottom: 0, left: 0, width: 3, backgroundColor: colors.wall },
   wallRight: { position: 'absolute', top: 0, bottom: 0, right: 0, width: 3, backgroundColor: colors.wall },
+  segmentRow: { flexDirection: 'row', marginBottom: 6, borderRadius: 8, backgroundColor: colors.bgElevated, padding: 2 },
+  segment: { flex: 1, paddingVertical: 6, paddingHorizontal: 10, alignItems: 'center', borderRadius: 6 },
+  segmentActive: { backgroundColor: colors.accentPrimary },
+  segmentText: { color: colors.textSecondary, fontSize: 12, fontWeight: '600' },
+  segmentTextActive: { color: '#fff', fontWeight: '700' },
   object: {
     position: 'absolute', borderRadius: 2, borderWidth: 1,
     justifyContent: 'center', alignItems: 'center', paddingHorizontal: 2,

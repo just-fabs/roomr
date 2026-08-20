@@ -98,6 +98,22 @@ async def test_analyze_full_flow(client):
     assert len(g.json()["objekte"]) == 2
 
 
+async def test_analyze_twice_no_duplicates(client):
+    """Re-Analyse darf Objekte NICHT duplizieren (kein doppeltes Digitalisieren)."""
+    r = await client.post("/api/rooms", json={"name": "Dedup"})
+    rid = r.json()["id"]
+    files = {"file": ("a.jpg", io.BytesIO(b"\xff\xd8fake"), "image/jpeg")}
+    await client.post(f"/api/rooms/{rid}/photos", files=files)
+    await client.post(f"/api/rooms/{rid}/update", json={"eich_referenz_cm": 90})
+
+    # Volle Analyse zweimal → Objekte müssen gleich bleiben statt sich zu verdoppeln
+    for _ in range(2):
+        r = await client.post(f"/api/rooms/{rid}/analyze")
+        assert r.status_code == 200
+    g = await client.get(f"/api/rooms/{rid}")
+    assert len(g.json()["objekte"]) == 2  # nicht 2x2=4
+
+
 async def test_suggest_layout_and_evaluate(client):
     # Setup: Raum + Foto + Eich + Analyse
     r = await client.post("/api/rooms", json={"name": "Layout", "ziel": "Stauraum"})

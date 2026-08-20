@@ -45,6 +45,9 @@ export const addObject = (roomId: number, obj: { name: string; kategorie?: strin
   api(`/api/rooms/${roomId}/objects`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(obj) });
 export const deleteObject = (roomId: number, objectId: number) =>
   api(`/api/rooms/${roomId}/objects/${objectId}`, { method: 'DELETE' });
+// Position eines Objekts verschieben (Drag im Grundriss-Editor)
+export const moveObject = (roomId: number, objectId: number, x: number, y: number) =>
+  api(`/api/rooms/${roomId}/objects/${objectId}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ x, y }) });
 
 // Photos
 export const uploadPhoto = (roomId: number, uri: string, richtung = '') => {
