@@ -29,6 +29,8 @@ export default function RoomDetailScreen({ route }: RoomDetailNavProps) {
   const [msgError, setMsgError] = useState(false);
   const [layoutId, setLayoutId] = useState<number | null>(null);
   const [vorschlag, setVorschlag] = useState<GrundrissObject[] | null>(null);
+  const [begruendung, setBegruendung] = useState('');
+  const [neueMoebel, setNeueMoebel] = useState<{ name: string; breite_cm: number; tiefe_cm: number; kauf_hinweis?: string }[]>([]);
   const [bewertung, setBewertung] = useState<any>(null);
   const [fullPhoto, setFullPhoto] = useState<string | null>(null);
 
@@ -124,6 +126,8 @@ export default function RoomDetailScreen({ route }: RoomDetailNavProps) {
     setBusy(true); setMessage('KI digitalisiert…');
     try {
       await analyzeRoom(roomId);
+      // Alter KI-Vorschlag passt nicht mehr zu ggf. neuen Raummaßen -> verwerfen
+      setVorschlag(null); setBegruendung(''); setNeueMoebel([]);
       await load();
       setMessage('Digitalisierung fertig — Top-Down-Grundriss erstellt ✓');
     } catch (e) { setMessage((e as Error).message, true); } finally { setBusy(false); }
@@ -142,6 +146,8 @@ export default function RoomDetailScreen({ route }: RoomDetailNavProps) {
         breite_cm: o.breite_cm, tiefe_cm: o.tiefe_cm,
         is_neu_vorschlag: true,
       })));
+      setBegruendung(r.begruendung || '');
+      setNeueMoebel(r.neue_moebel || []);
       setMessage('Layout erstellt! Bewerte jetzt');
     } catch (e) { setMessage(`Vorschlag fehlgeschlagen: ${(e as Error).message}`, true); } finally { setBusy(false); }
   }
@@ -162,8 +168,8 @@ export default function RoomDetailScreen({ route }: RoomDetailNavProps) {
     try {
       await moveObject(roomId, id, Math.round(x_cm), Math.round(y_cm));
     } catch (e) {
-      // Robust gegen fehlendes Backend-PATCH: still schlucken, Editor bleibt bedienbar.
-      void e;
+      setMessage(`Position konnte nicht gespeichert werden: ${(e as Error).message}`, true);
+      throw e; // Editor fängt das ab und schnappt die Position zurück
     }
   }
 
@@ -203,7 +209,10 @@ export default function RoomDetailScreen({ route }: RoomDetailNavProps) {
             <TouchableOpacity
               key={p.label}
               style={[styles.presetChip, p.cm !== null && styles.presetChipAccent]}
-              onPress={() => { if (p.cm !== null) { setEich(String(p.cm)); setEichBesch(p.beschreibung); } }}
+              onPress={() => {
+                if (p.cm !== null) { setEich(String(p.cm)); setEichBesch(p.beschreibung); }
+                else { setEich(''); setEichBesch(''); } // "Eigene Länge" -> Freitext erlauben
+              }}
             >
               <Text style={[styles.presetText, p.cm !== null && styles.presetTextAccent]}>{p.label}</Text>
             </TouchableOpacity>
@@ -250,7 +259,17 @@ export default function RoomDetailScreen({ route }: RoomDetailNavProps) {
         <Text style={styles.btnText}>{busy ? '⏳ …' : '🔍 Raum digitalisieren'}</Text>
       </TouchableOpacity>
 
-      {/* Top-Down-Grundriss */}
+      {/* KI-Layout */}
+      <TouchableOpacity style={[styles.btn, styles.btnPrimary]} onPress={doSuggest} disabled={busy}>
+        <Text style={styles.btnText}>{busy ? '⏳ …' : '✨ KI-Optimierung vorschlagen'}</Text>
+      </TouchableOpacity>
+      {layoutId && (
+        <TouchableOpacity style={styles.btn} onPress={doEvaluate} disabled={busy}>
+          <Text style={styles.btnText}>⭐ Layout bewerten</Text>
+        </TouchableOpacity>
+      )}
+
+      {/* Top-Down-Grundriss — unter dem Optimieren-Button, damit der Vorschlag sichtbar ist */}
       {room.raum_breite_cm && room.raum_tiefe_cm && (
         <GrundrissEditor
           breite_cm={room.raum_breite_cm}
@@ -261,14 +280,21 @@ export default function RoomDetailScreen({ route }: RoomDetailNavProps) {
         />
       )}
 
-      {/* KI-Layout */}
-      <TouchableOpacity style={[styles.btn, styles.btnPrimary]} onPress={doSuggest} disabled={busy}>
-        <Text style={styles.btnText}>{busy ? '⏳ …' : '✨ KI-Optimierung vorschlagen'}</Text>
-      </TouchableOpacity>
-      {layoutId && (
-        <TouchableOpacity style={styles.btn} onPress={doEvaluate} disabled={busy}>
-          <Text style={styles.btnText}>⭐ Layout bewerten</Text>
-        </TouchableOpacity>
+      {/* KI-Begründung + neue Möbel-Vorschläge */}
+      {(begruendung || neueMoebel.length > 0) && (
+        <View style={styles.card}>
+          {begruendung ? <Text style={styles.caption}>{begruendung}</Text> : null}
+          {neueMoebel.length > 0 && (
+            <>
+              <Text style={[styles.cardTitle2, { marginTop: spacing.xs }]}>🛒 Neue Möbel-Vorschläge</Text>
+              {neueMoebel.map((m, i) => (
+                <Text key={i} style={styles.tipp}>
+                  • {m.name} ({Math.round(m.breite_cm)}×{Math.round(m.tiefe_cm)} cm){m.kauf_hinweis ? ` — ${m.kauf_hinweis}` : ''}
+                </Text>
+              ))}
+            </>
+          )}
+        </View>
       )}
 
       {/* Bewertung */}

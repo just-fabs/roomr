@@ -120,3 +120,98 @@ async def test_delete_all_rooms_removes_relations(isolated_client):
     r = await isolated_client.delete("/api/rooms")
     assert r.json()["deleted"] == 1
     assert (await isolated_client.get(f"/api/rooms/{rid}")).status_code == 404
+
+
+# ── PATCH /objects/{id} (Drag-Persistenz) ─────────────────────────────
+async def test_update_object_patch_persists(client):
+    rid = await _mk_room(client, "PatchTest")
+    r = await client.post(f"/api/rooms/{rid}/objects", json={"name": "Stuhl", "breite_cm": 50, "tiefe_cm": 50})
+    oid = r.json()["id"]
+    r = await client.patch(f"/api/rooms/{rid}/objects/{oid}", json={"x": 42, "y": 17, "rot_deg": 90})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["x"] == 42 and body["y"] == 17 and body["rot_deg"] == 90
+    g = await client.get(f"/api/rooms/{rid}")
+    obj = next(o for o in g.json()["objekte"] if o["id"] == oid)
+    assert obj["x"] == 42 and obj["y"] == 17 and obj["rot_deg"] == 90
+
+
+async def test_update_object_404(client):
+    rid = await _mk_room(client, "Patch404")
+    r = await client.patch(f"/api/rooms/{rid}/objects/999999", json={"x": 1})
+    assert r.status_code == 404
+
+
+async def test_update_object_clamps_to_room(client):
+    from app.core import vision
+    def _fake_analyze(paths, cm, besch):
+        return {"raum": {"breite_cm": 200.0, "tiefe_cm": 150.0}, "objekte": [], "grundriss": {}}
+    vision.analyze_room = _fake_analyze  # type: ignore
+
+    rid = await _mk_room(client, "PatchClamp")
+    files = {"file": ("a.jpg", io.BytesIO(b"fake"), "image/jpeg")}
+    await client.post(f"/api/rooms/{rid}/photos", files=files)
+    await client.post(f"/api/rooms/{rid}/update", json={"eich_referenz_cm": 90})
+    await client.post(f"/api/rooms/{rid}/analyze")
+
+    r = await client.post(f"/api/rooms/{rid}/objects", json={"name": "Schrank", "breite_cm": 60, "tiefe_cm": 40})
+    oid = r.json()["id"]
+    r = await client.patch(f"/api/rooms/{rid}/objects/{oid}", json={"x": 9999, "y": -50})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["x"] == 140.0  # 200 - 60 (Breite)
+    assert body["y"] == 0.0    # negativ -> geklemmt auf 0
+
+
+# ── _first_free_position (kein Stapel bei (0,0), keine Überlappung) ───
+def test_first_free_position_first_object_at_origin():
+    from app.routers.rooms import _first_free_position
+    assert _first_free_position([], 100, 100, 400, 400) == (0.0, 0.0)
+
+
+def test_first_free_position_multiple_manual_objects_no_overlap():
+    from app.routers.rooms import _first_free_position, _overlaps
+
+    class Obj:
+        def __init__(self, x, y, w, h):
+            self.x, self.y, self.breite_cm, self.tiefe_cm = x, y, w, h
+
+    placed: list = []
+    for _ in range(5):
+        x, y = _first_free_position(placed, 80, 80, 400, 400)
+        assert not _overlaps(placed, x, y, 80, 80)
+        placed.append(Obj(x, y, 80, 80))
+    # nicht alle Objekte am selben Punkt gestapelt
+    coords = {(o.x, o.y) for o in placed}
+    assert len(coords) == 5
+
+
+# ── Re-Analyse verwirft manuelle Objekte NICHT mehr ────────────────────
+async def test_reanalyze_preserves_manual_objects(client):
+    from app.core import vision
+    def _fake_analyze(paths, cm, besch):
+        return {
+            "raum": {"breite_cm": 300.0, "tiefe_cm": 300.0},
+            "objekte": [{"name": "Sofa", "kategorie": "", "x": 0, "y": 0, "breite_cm": 100, "tiefe_cm": 100}],
+            "grundriss": {},
+        }
+    vision.analyze_room = _fake_analyze  # type: ignore
+
+    rid = await _mk_room(client, "ManualPreserve")
+    await client.post(f"/api/rooms/{rid}/objects", json={"name": "EigenerSchrank", "breite_cm": 60, "tiefe_cm": 40})
+    files = {"file": ("a.jpg", io.BytesIO(b"fake"), "image/jpeg")}
+    await client.post(f"/api/rooms/{rid}/photos", files=files)
+    await client.post(f"/api/rooms/{rid}/update", json={"eich_referenz_cm": 90})
+
+    await client.post(f"/api/rooms/{rid}/analyze")
+    g = await client.get(f"/api/rooms/{rid}")
+    names = [o["name"] for o in g.json()["objekte"]]
+    assert "EigenerSchrank" in names
+    assert "Sofa" in names
+
+    # Zweite Re-Analyse: KI-Objekt bleibt einmalig, manuelles Objekt bleibt erhalten
+    await client.post(f"/api/rooms/{rid}/analyze")
+    g = await client.get(f"/api/rooms/{rid}")
+    names2 = [o["name"] for o in g.json()["objekte"]]
+    assert names2.count("Sofa") == 1
+    assert names2.count("EigenerSchrank") == 1

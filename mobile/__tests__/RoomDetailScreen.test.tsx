@@ -68,3 +68,22 @@ describe('RoomDetailScreen – Galerie-Upload', () => {
     expect(mockUploadPhoto).not.toHaveBeenCalled();
   });
 });
+
+describe('RoomDetailScreen – Maßstab-Presets', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockGetRoom.mockResolvedValue(room);
+  });
+
+  test('"Eigene Länge" leert die Eich-Felder statt No-Op', async () => {
+    const view = await render(<RoomDetailScreen route={{ params: { roomId: 1 } } as any} navigation={{} as any} />);
+    await view.findByText('Wohnzimmer');
+
+    await act(async () => { fireEvent.press(view.getByText('Türbreite 80cm')); });
+    expect(view.getByPlaceholderText('Länge in cm (z.B. 90)').props.value).toBe('80');
+
+    await act(async () => { fireEvent.press(view.getByText('Eigene Länge')); });
+    expect(view.getByPlaceholderText('Länge in cm (z.B. 90)').props.value).toBe('');
+    expect(view.getByPlaceholderText('worauf? z.B. Türbreite').props.value).toBe('');
+  });
+});

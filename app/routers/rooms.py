@@ -162,9 +162,24 @@ def update_object(room_id: int, object_id: int, body: ObjectUpdate, dbs: Session
         raise HTTPException(404, "Objekt nicht gefunden")
     for k, v in body.dict(exclude_none=True).items():
         setattr(obj, k, v)
+    if body.x is not None or body.y is not None:
+        room = dbs.query(db.Room).get(room_id)
+        obj.x, obj.y = _clamp_to_room(obj.x, obj.y, obj.breite_cm, obj.tiefe_cm, room.raum_breite_cm, room.raum_tiefe_cm)
     dbs.commit()
     dbs.refresh(obj)
     return {"id": obj.id, "x": obj.x, "y": obj.y, "rot_deg": obj.rot_deg}
+
+
+def _clamp_to_room(x, y, w, h, room_w, room_h):
+    """Hält ein Objekt innerhalb der Raumgrenzen (Defense-in-Depth zum Client-Clamp).
+
+    Ohne bekannte Raummaße nur gegen negative Koordinaten sichern.
+    """
+    max_x = max(0.0, room_w - w) if room_w else None
+    max_y = max(0.0, room_h - h) if room_h else None
+    cx = min(max_x, max(0.0, x)) if max_x is not None else max(0.0, x)
+    cy = min(max_y, max(0.0, y)) if max_y is not None else max(0.0, y)
+    return cx, cy
 
 
 def _first_free_position(objects, w: float, h: float, room_w, room_h, gap: float = 20.0):
@@ -251,21 +266,18 @@ def analyze(room_id: int, dbs: Session = _db()):
     r.raum_tiefe_cm = raum.get("tiefe_cm")
 
     # Objekte speichern — KEINE Duplikate bei wiederholter Analyse.
-    # Entscheidung: Re-Analyse ersetzt den kompletten Objekt-Bestand des Raums
-    # (vollständiger "Digitalisierungs"-Lauf). Vor dem Einfügen der frisch
-    # erkannten Objekte werden alle bestehenden Objekte des Raums gelöscht,
-    # damit jedes Möbel nicht pro Lauf doppelt landet. Konsequenz: manuelle
-    # Objekte, die der Nutzer vor der Re-Analyse hinzugefügt hat, gehen dabei
-    # verloren (muss nach Re-Analyse neu gesetzt werden) — akzeptiert für
-    # einfaches, duplikatfreies Verhalten; folgen manuell nach dem Re-Run.
+    # Re-Analyse ersetzt nur die zuvor KI-erkannten Objekte (source='ai'); manuell
+    # vom Nutzer angelegte Objekte (source='manual') bleiben erhalten, damit ein
+    # Re-Run keine Nutzereingaben mehr verwirft.
     for existing in list(r.objects):
-        dbs.delete(existing)
+        if existing.source == "ai":
+            dbs.delete(existing)
 
     for o in result.get("objekte", []):
         obj = db.Object(
             room_id=room_id, name=o.get("name", "Objekt"), kategorie=o.get("kategorie", ""),
             x=o.get("x", 0), y=o.get("y", 0), breite_cm=o.get("breite_cm", 0),
-            tiefe_cm=o.get("tiefe_cm", 0), hoehe_cm=o.get("hoehe_cm"),
+            tiefe_cm=o.get("tiefe_cm", 0), hoehe_cm=o.get("hoehe_cm"), source="ai",
         )
         dbs.add(obj)
     dbs.commit()

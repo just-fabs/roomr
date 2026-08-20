@@ -1,6 +1,6 @@
 // Grundriss-Editor: Top-Down-Anzeige + Drag&Drop der Objekte (View/absolute-Positionierung)
 /* eslint-disable */
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet, PanResponder, Dimensions, TouchableOpacity } from 'react-native';
 import { colors } from '../theme';
 
@@ -20,33 +20,56 @@ interface Props {
   objekte: GrundrissObject[];
   /** KI-Vorschlags-Layout (layout[] aus suggestLayout). Stellt 'Vorschlag'-Segmentschalter bereit. */
   vorschlag?: GrundrissObject[];
-  onMove?: (id: number | string, x_cm: number, y_cm: number) => void;
+  onMove?: (id: number | string, x_cm: number, y_cm: number) => void | Promise<void>;
   editable?: boolean;
 }
 
 // Horizontal wegfallende Breite: Screen-padding + Container-padding + Wandrand (beidseitig)
 const H_PAD = 64;
+// Vertikal wegfallende Höhe: Header/Buttons ober- und unterhalb des Grundrisses im Screen
+const V_PAD = 260;
 const MAX_PX_PER_CM = 3; // oberer Maßstab (kleine Räume nicht übermäßig aufblasen)
 
-function computePxPerCm(breite_cm: number): number {
-  // Fallback auf Breite, falls Dimensions('window') nicht verfügbar (0/Frustration).
-  const windowWidth = Dimensions.get('window')?.width || 390;
-  const viewportB = windowWidth > 0 ? windowWidth : 390;
-  const dynamic = (viewportB - H_PAD) / breite_cm;
-  return Math.min(MAX_PX_PER_CM, Math.max(0.5, dynamic));
+function computePxPerCm(breite_cm: number, tiefe_cm: number): number {
+  // Fallback, falls Dimensions('window') nicht verfügbar (0/Frustration).
+  const window = Dimensions.get('window');
+  const viewportB = window?.width || 390;
+  const viewportH = window?.height || 700;
+  const dynamicW = (viewportB - H_PAD) / breite_cm;
+  const dynamicH = (viewportH - V_PAD) / tiefe_cm;
+  return Math.min(MAX_PX_PER_CM, Math.max(0.5, Math.min(dynamicW, dynamicH)));
 }
 
 export default function GrundrissEditor({ breite_cm, tiefe_cm, objekte, vorschlag, onMove, editable = true }: Props) {
   const [selected, setSelected] = useState<string | number | null>(null);
   const [posOverride, setPosOverride] = useState<Record<string, { x: number; y: number }>>({});
   const [mode, setMode] = useState<'jetzt' | 'vorschlag'>('jetzt');
+  // Merkt sich pro Objekt die Startposition zum Zeitpunkt des Drag-Grants (fix Drag-Jump-Bug:
+  // ohne das würde ein 2. Drag wieder von der ggf. veralteten Server-Prop `o.x` aus rechnen).
+  const originRef = useRef<Record<string, { x: number; y: number }>>({});
 
-  const pxPerCm = computePxPerCm(breite_cm);
+  // Modus-Wechsel: alte Drag-Overrides verwerfen, sonst hängt eine Position aus dem
+  // anderen Modus nach.
+  useEffect(() => { setPosOverride({}); }, [mode]);
+
+  // Neuer KI-Vorschlag: alte Vorschlag-Positionen verwerfen (schweben sonst über neuen
+  // Raummaßen) + automatisch in die Vorschlag-Ansicht wechseln.
+  useEffect(() => {
+    setPosOverride((p) => {
+      const next: Record<string, { x: number; y: number }> = {};
+      for (const k of Object.keys(p)) if (!k.startsWith('vorschlag-')) next[k] = p[k];
+      return next;
+    });
+    if (vorschlag && vorschlag.length > 0) setMode('vorschlag');
+  }, [vorschlag]);
+
+  const pxPerCm = computePxPerCm(breite_cm, tiefe_cm);
   const w = Math.max(180, breite_cm * pxPerCm);
   const h = Math.max(160, tiefe_cm * pxPerCm);
 
   const showToggle = !!vorschlag && vorschlag.length > 0;
   const aktuell = mode === 'vorschlag' && vorschlag ? vorschlag : objekte;
+  const dragEnabled = editable && mode === 'jetzt';
 
   // Objekt innerhalb der Raum-Wände (inkl. Breite/Höhe) halten
   function clampPx(px: number, py: number, ow: number, oh: number) {
@@ -67,17 +90,26 @@ export default function GrundrissEditor({ breite_cm, tiefe_cm, objekte, vorschla
     const isSel = selected === o.id;
 
     const pan = PanResponder.create({
-      onStartShouldSetPanResponder: () => editable,
-      onMoveShouldSetPanResponder: () => editable,
-      onPanResponderGrant: () => setSelected(o.id),
+      onStartShouldSetPanResponder: () => dragEnabled,
+      onMoveShouldSetPanResponder: () => dragEnabled,
+      onPanResponderGrant: () => {
+        setSelected(o.id);
+        originRef.current[key] = base; // Drag-Referenzpunkt einmalig einfrieren
+      },
       onPanResponderMove: (_evt, g) => {
-        const c = clampPx(start.x + g.dx, start.y + g.dy, ow, oh);
+        const origin = originRef.current[key] ?? base;
+        const c = clampPx(origin.x + g.dx, origin.y + g.dy, ow, oh);
         setPosOverride((p) => ({ ...p, [key]: c }));
       },
-      onPanResponderRelease: (_evt, g) => {
-        const c = clampPx(start.x + g.dx, start.y + g.dy, ow, oh);
+      onPanResponderRelease: async (_evt, g) => {
+        const origin = originRef.current[key] ?? base;
+        const c = clampPx(origin.x + g.dx, origin.y + g.dy, ow, oh);
         setPosOverride((p) => ({ ...p, [key]: c }));
-        onMove?.(o.id, c.x / pxPerCm, c.y / pxPerCm);
+        try {
+          await onMove?.(o.id, c.x / pxPerCm, c.y / pxPerCm);
+        } catch {
+          setPosOverride((p) => ({ ...p, [key]: origin })); // Speichern fehlgeschlagen -> zurückschnappen
+        }
       },
     });
 
@@ -128,7 +160,9 @@ export default function GrundrissEditor({ breite_cm, tiefe_cm, objekte, vorschla
         {/* Objekte (Jetzt bzw. Vorschlag) */}
         {aktuell.map(renderObject)}
       </View>
-      <Text style={styles.scaleLabel}>Maßstab 1 cm ≈ {pxPerCm.toFixed(2)} px · Objekte ziehen zum Verschieben</Text>
+      <Text style={styles.scaleLabel}>
+        Maßstab 1 cm ≈ {pxPerCm.toFixed(2)} px{dragEnabled ? ' · Objekte ziehen zum Verschieben' : ''}
+      </Text>
     </View>
   );
 }

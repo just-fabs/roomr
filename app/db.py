@@ -59,6 +59,7 @@ class Object(Base):
     rot_deg = Column(Float, default=0.0)
     is_neu_vorschlag = Column(Boolean, default=False)
     kauf_link = Column(String, nullable=True)
+    source = Column(String, default="manual")  # 'manual' | 'ai' — steuert, ob Re-Analyse das Objekt ersetzt
     room = relationship("Room", back_populates="objects")
 
 
@@ -79,6 +80,22 @@ class Layout(Base):
 
 def init_db():
     Base.metadata.create_all(engine)
+    _migrate_object_source()
+
+
+def _migrate_object_source() -> None:
+    """Kleine Migration: fügt objects.source hinzu, falls die DB vor diesem Feld angelegt wurde.
+
+    ponytail: Altbestand wird beim Migrieren pauschal auf 'manual' gesetzt — vor der
+    Migration bereits vorhandene KI-Objekte werden dadurch beim nächsten Re-Analyse-Lauf
+    fälschlich als manuell behandelt (bleiben erhalten statt ersetzt zu werden). Wirkt
+    sich nur auf Bestandsdaten vor dieser Änderung aus; neue Objekte sind korrekt markiert.
+    """
+    with engine.connect() as conn:
+        cols = [row[1] for row in conn.exec_driver_sql("PRAGMA table_info(objects)")]
+        if "source" not in cols:
+            conn.exec_driver_sql("ALTER TABLE objects ADD COLUMN source VARCHAR DEFAULT 'manual'")
+            conn.commit()
 
 
 def get_db():
