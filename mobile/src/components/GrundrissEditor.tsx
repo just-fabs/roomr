@@ -11,6 +11,7 @@ export interface GrundrissObject {
   y: number;
   breite_cm: number;
   tiefe_cm: number;
+  rot_deg?: number; // Rotation in Grad (Backend-ObjectUpdate rotiert via PATCH)
   is_neu_vorschlag?: boolean;
 }
 
@@ -21,7 +22,22 @@ interface Props {
   /** KI-Vorschlags-Layout (layout[] aus suggestLayout). Stellt 'Vorschlag'-Segmentschalter bereit. */
   vorschlag?: GrundrissObject[];
   onMove?: (id: number | string, x_cm: number, y_cm: number) => void | Promise<void>;
+  /** Rotation persistiert (per patchObject/rot_deg). Nur echte Backend-IDs. */
+  onRotate?: (id: number | string, rot_deg: number) => void | Promise<void>;
   editable?: boolean;
+}
+
+// Letzte Nutzer-Aktion für Undo: vor/nach-Zustand einer Verschiebung ODER Rotation.
+// Je nach kind sind nur die passenden Felder gefüllt.
+interface LastAction {
+  kind: 'move' | 'rotate';
+  id: number | string;
+  key: string;
+  beforeCm?: { x: number; y: number };
+  beforePx?: { x: number; y: number };
+  afterPx?: { x: number; y: number };
+  beforeRot?: number;
+  afterRot?: number;
 }
 
 // Horizontal wegfallende Breite: Screen-padding + Container-padding + Wandrand (beidseitig)
@@ -31,7 +47,7 @@ const V_PAD = 260;
 const MAX_PX_PER_CM = 3; // oberer Maßstab (kleine Räume nicht übermäßig aufblasen)
 
 function computePxPerCm(breite_cm: number, tiefe_cm: number): number {
-  // Fallback, falls Dimensions('window') nicht verfügbar (0/Frustration).
+  // Fallback, falls Dimensions('window') nicht verfügbar (0/null).
   const window = Dimensions.get('window');
   const viewportB = window?.width || 390;
   const viewportH = window?.height || 700;
@@ -40,31 +56,48 @@ function computePxPerCm(breite_cm: number, tiefe_cm: number): number {
   return Math.min(MAX_PX_PER_CM, Math.max(0.5, Math.min(dynamicW, dynamicH)));
 }
 
-export default function GrundrissEditor({ breite_cm, tiefe_cm, objekte, vorschlag, onMove, editable = true }: Props) {
+const ROT_STEP = 15; // Rotation-Schrittweite der Panel-Buttons
+
+export default function GrundrissEditor({ breite_cm, tiefe_cm, objekte, vorschlag, onMove, onRotate, editable = true }: Props) {
   const [selected, setSelected] = useState<string | number | null>(null);
   const [posOverride, setPosOverride] = useState<Record<string, { x: number; y: number }>>({});
+  const [rotOverride, setRotOverride] = useState<Record<string, number>>({});
   const [mode, setMode] = useState<'jetzt' | 'vorschlag'>('jetzt');
+  const [lastAction, setLastAction] = useState<LastAction | null>(null);
   // Merkt sich pro Objekt die Startposition zum Zeitpunkt des Drag-Grants (fix Drag-Jump-Bug:
   // ohne das würde ein 2. Drag wieder von der ggf. veralteten Server-Prop `o.x` aus rechnen).
   const originRef = useRef<Record<string, { x: number; y: number }>>({});
+  // Position direkt vor dem Drag (für Undo der letzten Verschiebung).
+  const beforeRef = useRef<Record<string, { x: number; y: number }>>({});
 
-  // Modus-Wechsel: alte Drag-Overrides aus dem ANDEREN Modus verwerfen.
-  // Nur die synthetischen Vorschlag-Keys löschen (nicht die echten Objekt-Drags),
-  // damit eine gezogene Position den Wechsel nach "Vorschlag" überlebt.
+  // Modus-Wechsel: override aus dem ANDEREN Modus verwerfen. Nur die synthetischen
+  // Vorschlag-Keys löschen (nicht die echten Objekt-Drags), damit eine gezogene Position
+  // den Wechsel nach "Vorschlag" überlebt.
   useEffect(() => {
     setPosOverride((p) => {
       const next: Record<string, { x: number; y: number }> = {};
       for (const k of Object.keys(p)) if (!k.startsWith('vorschlag-')) next[k] = p[k];
       return next;
     });
+    setRotOverride((r) => {
+      const next: Record<string, number> = {};
+      for (const k of Object.keys(r)) if (!k.startsWith('vorschlag-')) next[k] = r[k];
+      return next;
+    });
+    setSelected(null);
   }, [mode]);
 
-  // Neuer KI-Vorschlag: alte Vorschlag-Positionen verwerfen (schweben sonst über neuen
+  // Neuer KI-Vorschlag: alte Vorschlag-Overrides verwerfen (schweben sonst über neuen
   // Raummaßen) + automatisch in die Vorschlag-Ansicht wechseln.
   useEffect(() => {
     setPosOverride((p) => {
       const next: Record<string, { x: number; y: number }> = {};
       for (const k of Object.keys(p)) if (!k.startsWith('vorschlag-')) next[k] = p[k];
+      return next;
+    });
+    setRotOverride((r) => {
+      const next: Record<string, number> = {};
+      for (const k of Object.keys(r)) if (!k.startsWith('vorschlag-')) next[k] = r[k];
       return next;
     });
     if (vorschlag && vorschlag.length > 0) setMode('vorschlag');
@@ -78,6 +111,8 @@ export default function GrundrissEditor({ breite_cm, tiefe_cm, objekte, vorschla
   const showToggle = !!vorschlag && vorschlag.length > 0;
   const aktuell = mode === 'vorschlag' && vorschlag ? vorschlag : objekte;
   const dragEnabled = editable && mode === 'jetzt';
+  // Selected-Panel nur im echten Bearbeitungsmodus (Jetzt + editable) auf echte Objekte.
+  const selectedObj = dragEnabled ? (objekte.find((o) => o.id === selected) ?? null) : null;
 
   // Objekt innerhalb der Raum-Wände (inkl. Breite/Höhe) halten
   function clampPx(px: number, py: number, ow: number, oh: number) {
@@ -89,6 +124,41 @@ export default function GrundrissEditor({ breite_cm, tiefe_cm, objekte, vorschla
     };
   }
 
+  // Rotation eines Objekts um ±15° (nur echter Bearbeitungsmodus). Fehler -> zurückrollen.
+  async function rotateSelected(delta: number) {
+    if (!selectedObj) return;
+    const key = String(selectedObj.id);
+    const before = rotOverride[key] ?? selectedObj.rot_deg ?? 0;
+    const after = ((before + delta) % 360 + 360) % 360;
+    setRotOverride((p) => ({ ...p, [key]: after }));
+    setLastAction({ kind: 'rotate', id: selectedObj.id, key, beforeRot: before, afterRot: after });
+    try {
+      await onRotate?.(selectedObj.id, after);
+    } catch {
+      setRotOverride((p) => ({ ...p, [key]: before })); // Speichern fehlgeschlagen -> zurückrollen
+    }
+  }
+
+  // Undo der letzten Aktion (Verschiebung ODER Rotation) per PATCH zurücksetzen.
+  async function undo() {
+    if (!lastAction) return;
+    const a = lastAction;
+    try {
+      if (a.kind === 'move' && a.beforePx && a.beforeCm) {
+        setPosOverride((p) => ({ ...p, [a.key]: a.beforePx! }));
+        await onMove?.(a.id, a.beforeCm.x, a.beforeCm.y);
+      } else if (a.beforeRot !== undefined) {
+        setRotOverride((p) => ({ ...p, [a.key]: a.beforeRot! }));
+        await onRotate?.(a.id, a.beforeRot!);
+      }
+      setLastAction(null);
+    } catch {
+      // Persistenz des Undo fehlgeschlagen -> zurück zum Zustand VOR dem Undo
+      if (a.kind === 'move' && a.afterPx) setPosOverride((p) => ({ ...p, [a.key]: a.afterPx! }));
+      else if (a.afterRot !== undefined) setRotOverride((p) => ({ ...p, [a.key]: a.afterRot! }));
+    }
+  }
+
   function renderObject(o: GrundrissObject) {
     const key = String(o.id);
     const start = { x: o.x * pxPerCm, y: o.y * pxPerCm };
@@ -96,6 +166,7 @@ export default function GrundrissEditor({ breite_cm, tiefe_cm, objekte, vorschla
     const ow = Math.max(12, o.breite_cm * pxPerCm);
     const oh = Math.max(8, o.tiefe_cm * pxPerCm);
     const isSel = selected === o.id;
+    const rot = rotOverride[key] ?? o.rot_deg ?? 0;
 
     const pan = PanResponder.create({
       onStartShouldSetPanResponder: () => dragEnabled,
@@ -103,6 +174,7 @@ export default function GrundrissEditor({ breite_cm, tiefe_cm, objekte, vorschla
       onPanResponderGrant: () => {
         setSelected(o.id);
         originRef.current[key] = base; // Drag-Referenzpunkt einmalig einfrieren
+        beforeRef.current[key] = base; // Undo-Snapshot vor dieser Verschiebung
       },
       onPanResponderMove: (_evt, g) => {
         const origin = originRef.current[key] ?? base;
@@ -113,8 +185,17 @@ export default function GrundrissEditor({ breite_cm, tiefe_cm, objekte, vorschla
         const origin = originRef.current[key] ?? base;
         const c = clampPx(origin.x + g.dx, origin.y + g.dy, ow, oh);
         setPosOverride((p) => ({ ...p, [key]: c }));
+        const beforePx = beforeRef.current[key] ?? origin;
         try {
           await onMove?.(o.id, c.x / pxPerCm, c.y / pxPerCm);
+          // Nur eine tatsächliche Verschiebung als undo-bar merken (kein No-Op-Drag).
+          if (beforePx.x !== c.x || beforePx.y !== c.y) {
+            setLastAction({
+              kind: 'move', id: o.id, key,
+              beforePx, beforeCm: { x: beforePx.x / pxPerCm, y: beforePx.y / pxPerCm },
+              afterPx: c,
+            });
+          }
         } catch {
           setPosOverride((p) => ({ ...p, [key]: origin })); // Speichern fehlgeschlagen -> zurückschnappen
         }
@@ -129,6 +210,7 @@ export default function GrundrissEditor({ breite_cm, tiefe_cm, objekte, vorschla
           left: base.x, top: base.y, width: ow, height: oh,
           backgroundColor: isSel ? colors.objectSel : (o.is_neu_vorschlag ? colors.accentPrimary : colors.object),
           borderColor: isSel ? '#fff' : colors.wallLight,
+          transform: [{ rotate: `${rot}deg` }],
         }]}
       >
         <Text style={styles.objectLabel} numberOfLines={1}>
@@ -156,6 +238,12 @@ export default function GrundrissEditor({ breite_cm, tiefe_cm, objekte, vorschla
           </TouchableOpacity>
         </View>
       )}
+      {/* Undo der letzten Position-/Rotations-Änderung (nur Bearbeitungsmodus) */}
+      {dragEnabled && lastAction && (
+        <TouchableOpacity style={styles.undoBtn} onPress={undo}>
+          <Text style={styles.undoText}>↩️ Letzte Änderung rückgängig</Text>
+        </TouchableOpacity>
+      )}
       <View style={[styles.floor, { width: w, height: h }]}>
         {/* Wandrahmen */}
         <View style={styles.wallTop} />
@@ -168,8 +256,23 @@ export default function GrundrissEditor({ breite_cm, tiefe_cm, objekte, vorschla
         {/* Objekte (Jetzt bzw. Vorschlag) */}
         {aktuell.map(renderObject)}
       </View>
+      {/* Ausgewähltes Objekt: Rotations-Panel (nur echter Bearbeitungsmodus) */}
+      {selectedObj && (
+        <View style={styles.panelRow}>
+          <Text style={styles.panelName} numberOfLines={1}>{selectedObj.name}</Text>
+          <TouchableOpacity style={styles.panelBtn} onPress={() => rotateSelected(-ROT_STEP)}>
+            <Text style={styles.panelBtnText}>↺ −{ROT_STEP}°</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.panelBtn} onPress={() => rotateSelected(ROT_STEP)}>
+            <Text style={styles.panelBtnText}>↻ +{ROT_STEP}°</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.panelClose} onPress={() => setSelected(null)}>
+            <Text style={styles.panelCloseText}>✕</Text>
+          </TouchableOpacity>
+        </View>
+      )}
       <Text style={styles.scaleLabel}>
-        Maßstab 1 cm ≈ {pxPerCm.toFixed(2)} px{dragEnabled ? ' · Objekte ziehen zum Verschieben' : ''}
+        Maßstab 1 cm ≈ {pxPerCm.toFixed(2)} px{dragEnabled ? ' · Objekte ziehen zum Verschieben · Antippen zum Rotieren' : ''}
       </Text>
     </View>
   );
@@ -187,11 +290,22 @@ const styles = StyleSheet.create({
   segmentActive: { backgroundColor: colors.accentPrimary },
   segmentText: { color: colors.textSecondary, fontSize: 12, fontWeight: '600' },
   segmentTextActive: { color: '#fff', fontWeight: '700' },
+  undoBtn: { backgroundColor: colors.bgElevated, borderRadius: 8, paddingVertical: 6, paddingHorizontal: 12, marginBottom: 6 },
+  undoText: { color: colors.textSecondary, fontSize: 12, fontWeight: '600' },
   object: {
     position: 'absolute', borderRadius: 2, borderWidth: 1,
-    justifyContent: 'center', alignItems: 'center', paddingHorizontal: 2,
+    justifyContent: 'center', alignItems: 'center', paddingHorizontal: 3,
   },
-  objectLabel: { color: '#fff', fontSize: 8, textAlign: 'center' },
+  objectLabel: { color: '#fff', fontSize: 11, textAlign: 'center' },
+  panelRow: {
+    flexDirection: 'row', alignItems: 'center', marginTop: 6, paddingVertical: 6,
+    paddingHorizontal: 10, borderRadius: 8, backgroundColor: colors.bgElevated,
+  },
+  panelName: { color: colors.textSecondary, fontSize: 12, flex: 1 },
+  panelBtn: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 6, backgroundColor: colors.accentPrimary, marginLeft: 6 },
+  panelBtnText: { color: '#fff', fontSize: 12, fontWeight: '600' },
+  panelClose: { paddingHorizontal: 8, paddingVertical: 5, borderRadius: 6, backgroundColor: colors.statusError, marginLeft: 4 },
+  panelCloseText: { color: '#fff', fontSize: 12, fontWeight: '700' },
   dim: { position: 'absolute', color: colors.textMuted, fontSize: 10 },
   dimW: { top: 4, left: 4 },
   dimH: { bottom: 4, right: 4 },

@@ -1,9 +1,9 @@
-// RaumDetail: Fotos -> Eich-Referenz -> Objekte -> Analyse -> Grundriss -> Layout/Bewertung
+// RaumDetail: geführter Assistent (Fotos -> Eich/Maße -> Digitalisieren -> Objekt bearbeiten -> Optimieren -> Bewerten)
 /* eslint-disable */
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet, TextInput, Image, ActivityIndicator, Modal, Alert } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
-import { getRoom, uploadPhoto, updateRoom, analyzeRoom, suggestLayout, evaluateLayout, addObject, deleteObject, moveObject, RoomDTO, BRIDGE_BASE } from '../api/client';
+import { getRoom, uploadPhoto, updateRoom, analyzeRoom, suggestLayout, evaluateLayout, addObject, deleteObject, moveObject, patchObject, RoomDTO, BRIDGE_BASE } from '../api/client';
 import GrundrissEditor from '../components/GrundrissEditor';
 import { colors, spacing, type } from '../theme';
 import type { RoomDetailNavProps } from '../types';
@@ -17,6 +17,9 @@ const EICH_PRESETS: { label: string; cm: number | null; beschreibung: string }[]
   { label: 'Fliese 30cm', cm: 30, beschreibung: 'Fliese' },
   { label: 'Eigene Länge', cm: null, beschreibung: '' },
 ];
+
+// #1 Wizard-Schritte
+const STEP_NAMES = ['Fotos', 'Eich/Maße', 'Digitalisieren', 'Objekt bearbeiten', 'Optimieren', 'Bewerten'];
 
 export default function RoomDetailScreen({ route }: RoomDetailNavProps) {
   const { roomId } = route.params;
@@ -34,6 +37,15 @@ export default function RoomDetailScreen({ route }: RoomDetailNavProps) {
   const [bewertung, setBewertung] = useState<any>(null);
   const [fullPhoto, setFullPhoto] = useState<string | null>(null);
 
+  // #3 Raum-Maße manuell setzen
+  const [raumB, setRaumB] = useState('');
+  const [raumT, setRaumT] = useState('');
+  const [maßeEdit, setMaßeEdit] = useState(false);
+
+  // #1 Wizard-Zustand (aktiver Schritt + manuelle Navigation)
+  const [activeStep, setActiveStep] = useState(0);
+  const manualNav = useRef(false);
+
   // Fehler rot (statusError), Erfolg/Info neutral
   function setMessage(text: string | null, isError = false) {
     setMsg(text);
@@ -45,6 +57,34 @@ export default function RoomDetailScreen({ route }: RoomDetailNavProps) {
   const [objB, setObjB] = useState('');
   const [objT, setObjT] = useState('');
 
+  // #1 Schritt-Ableitung aus Raum-Zustand + Zwischenergebnissen
+  const hasPhotos = room ? room.photos.length > 0 : false;
+  const hasMaße = room ? !!(room.raum_breite_cm && room.raum_tiefe_cm) : false;
+  const analisiert = room ? room.objekte.length > 0 : false;
+  const hatVorschlag = layoutId !== null || (vorschlag !== null && vorschlag.length > 0);
+  const bewertet = bewertung !== null;
+
+  function deriveStep(): number {
+    if (!hasPhotos) return 0;          // Fotos
+    if (!hasMaße) return 1;            // Eich/Maße
+    if (!analisiert) return 2;         // Digitalisieren
+    if (!hatVorschlag) return 3;       // Objekt bearbeiten
+    if (!bewertet) return 4;           // Optimieren
+    return 5;                          // Bewerten
+  }
+
+  // Auto-Sprung anhand des Raum-Zustands, solange der Nutzer nicht manuell navigiert
+  useEffect(() => {
+    if (!room) return;
+    if (!manualNav.current) setActiveStep(deriveStep());
+  }, [room, layoutId, vorschlag, bewertung]);
+
+  function goTo(i: number) {
+    const next = Math.max(0, Math.min(STEP_NAMES.length - 1, i));
+    manualNav.current = true;
+    setActiveStep(next);
+  }
+
   const load = useCallback(async () => {
     try {
       const r = await getRoom(roomId);
@@ -52,6 +92,10 @@ export default function RoomDetailScreen({ route }: RoomDetailNavProps) {
       setEich(r.eich_referenz_cm ? String(r.eich_referenz_cm) : '');
       setEichBesch(r.eich_referenz_beschreibung || '');
       setZiel(r.ziel || '');
+      setRaumB(r.raum_breite_cm ? String(r.raum_breite_cm) : '');
+      setRaumT(r.raum_tiefe_cm ? String(r.raum_tiefe_cm) : '');
+      // nach jedem Backend-Refresh wieder automatisch leiten
+      manualNav.current = false;
     } catch (e) { setMessage((e as Error).message, true); }
   }, [roomId]);
 
@@ -101,6 +145,19 @@ export default function RoomDetailScreen({ route }: RoomDetailNavProps) {
       await updateRoom(roomId, { eich_referenz_cm: parseFloat(eich) || null, eich_referenz_beschreibung: eichBesch });
       await updateRoom(roomId, { ziel });
       setMessage('Eich-Referenz + Ziel gespeichert');
+    } catch (e) { setMessage((e as Error).message, true); }
+  }
+
+  // #3 Raum-Maße manuell speichern (Sackgassen-Ausweg: kein KI-Maßstab nötig)
+  async function saveMaße() {
+    const b = parseFloat(String(raumB).replace(',', '.'));
+    const t = parseFloat(String(raumT).replace(',', '.'));
+    if (!b || !t || b <= 0 || t <= 0) return setMessage('Gültige Breite und Tiefe in cm angeben', true);
+    try {
+      await updateRoom(roomId, { raum_breite_cm: Math.round(b), raum_tiefe_cm: Math.round(t) });
+      setMaßeEdit(false);
+      await load();
+      setMessage('Raum-Maße gespeichert ✓');
     } catch (e) { setMessage((e as Error).message, true); }
   }
 
@@ -173,148 +230,283 @@ export default function RoomDetailScreen({ route }: RoomDetailNavProps) {
     }
   }
 
+  // Rotations-Persistenz: gleiche Guard-Logik wie onObjectMove (nur echte Backend-IDs).
+  async function onObjectRotate(id: number | string, rot_deg: number) {
+    if (typeof id !== 'number') return;
+    try {
+      await patchObject(roomId, id, { rot_deg });
+    } catch (e) {
+      setMessage(`Rotation konnte nicht gespeichert werden: ${(e as Error).message}`, true);
+      throw e; // Editor fängt das ab und rollt die Rotation zurück
+    }
+  }
+
   if (!room) return <View style={styles.screen}><ActivityIndicator color={colors.accentPrimary} /></View>;
+
+  const bewerteButton = (
+    <TouchableOpacity style={styles.btn} onPress={doEvaluate} disabled={busy}>
+      <Text style={styles.btnText}>⭐ Layout bewerten</Text>
+    </TouchableOpacity>
+  );
+
+  // #3 Raum-Maße: kompakt gesetzt + Eingabe-Ausweg, wenn KEINE Maße bekannt (oder im Edit-Modus)
+  const maßeBlock = (
+    <View>
+      {hasMaße && (
+        <View style={styles.maßeRow}>
+          <Text style={styles.maßeText}>📐 Raum-Maße: {Math.round(room.raum_breite_cm!)} × {Math.round(room.raum_tiefe_cm!)} cm</Text>
+          <TouchableOpacity onPress={() => setMaßeEdit(!maßeEdit)}>
+            <Text style={styles.maßeEdit}>{maßeEdit ? 'Fertig' : '✏️ ändern'}</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+      {(!hasMaße || maßeEdit) && (
+        <View style={[styles.card, hasMaße && { marginBottom: spacing.xs }]}>
+          <Text style={styles.cardTitle2}>Raum-Maße manuell</Text>
+          <Text style={styles.caption}>Keine Eich-Referenz? Maße einfach selbst eingeben (cm) — Grundriss + Optimierung funktionieren trotzdem.</Text>
+          <View style={styles.row2}>
+            <TextInput style={[styles.input, { flex: 1, marginRight: spacing.xs }]} value={raumB} onChangeText={setRaumB} placeholder="Breite cm" keyboardType="numeric" placeholderTextColor={colors.textMuted} />
+            <TextInput style={[styles.input, { flex: 1, marginLeft: spacing.xs }]} value={raumT} onChangeText={setRaumT} placeholder="Tiefe cm" keyboardType="numeric" placeholderTextColor={colors.textMuted} />
+          </View>
+          <TouchableOpacity style={[styles.btn, styles.btnSecondary]} onPress={saveMaße}>
+            <Text style={styles.btnText}>💾 Raum-Maße speichern</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+    </View>
+  );
+
+  // Schritt-Inhalte
+  const schrittInhalt = () => {
+    switch (activeStep) {
+      case 0: // Fotos
+        return (
+          <View>
+            <Text style={styles.stepTitle}>Fotos</Text>
+            <Text style={styles.hint}>Starte mit 1–3 Fotos des Raums aus verschiedenen Blickwinkeln.</Text>
+            <TouchableOpacity style={styles.btn} onPress={pickPhoto}>
+              <Text style={styles.btnText}>📷 Foto aufnehmen</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.btn} onPress={pickFromGallery}>
+              <Text style={styles.btnText}>🖼️ Fotos aus Galerie</Text>
+            </TouchableOpacity>
+            {room.photos.length > 0 ? (
+              <Text style={styles.sectionLabel}>Fotos ({room.photos.length}) — tippen zum Vergrößern</Text>
+            ) : (
+              <Text style={styles.hint}>Noch keine Fotos. Aufnahme → erscheint hier als Vorschau.</Text>
+            )}
+            <View style={styles.photoRow}>
+              {room.photos.map((p) => (
+                <TouchableOpacity key={p.id} onPress={() => setFullPhoto(`${BRIDGE_BASE}${p.url}`)}>
+                  <Image source={{ uri: `${BRIDGE_BASE}${p.url}` }} style={styles.thumb} />
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+        );
+      case 1: // Eich / Maße
+        return (
+          <View>
+            <Text style={styles.stepTitle}>Eich-Referenz & Raum-Maße</Text>
+            <Text style={styles.hint}>Gib der KI den Maßstab — ODER setze die Raum-Maße manuell unten.</Text>
+            <View style={styles.card}>
+              <Text style={styles.cardTitle2}>Eich-Referenz</Text>
+              <Text style={styles.caption}>Eine bekannte Länge gibt der KI den Maßstab.</Text>
+              <View style={styles.presetRow}>
+                {EICH_PRESETS.map((p) => (
+                  <TouchableOpacity
+                    key={p.label}
+                    style={[styles.presetChip, p.cm !== null && styles.presetChipAccent]}
+                    onPress={() => {
+                      if (p.cm !== null) { setEich(String(p.cm)); setEichBesch(p.beschreibung); }
+                      else { setEich(''); setEichBesch(''); } // "Eigene Länge" -> Freitext erlauben
+                    }}
+                  >
+                    <Text style={[styles.presetText, p.cm !== null && styles.presetTextAccent]}>{p.label}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+              <TextInput style={styles.input} value={eich} onChangeText={setEich} placeholder="Länge in cm (z.B. 90)" keyboardType="numeric" placeholderTextColor={colors.textMuted} />
+              <TextInput style={styles.input} value={eichBesch} onChangeText={setEichBesch} placeholder="worauf? z.B. Türbreite" placeholderTextColor={colors.textMuted} />
+              <Text style={[styles.cardTitle2, { marginTop: spacing.md }]}>Raum-Ziel</Text>
+              <TextInput style={styles.input} value={ziel} onChangeText={setZiel} placeholder="z.B. max Stauraum / Home-Office" placeholderTextColor={colors.textMuted} />
+              <TouchableOpacity style={[styles.btn, styles.btnSecondary]} onPress={saveEich}>
+                <Text style={styles.btnText}>💾 Speichern</Text>
+              </TouchableOpacity>
+            </View>
+            {maßeBlock}
+          </View>
+        );
+      case 2: // Digitalisieren
+        return (
+          <View>
+            <Text style={styles.stepTitle}>Digitalisieren</Text>
+            <Text style={styles.hint}>Die KI erkennt aus deinen Fotos einen Top-Down-Grundriss mitsamt Objekten.</Text>
+            {!(hasMaße) && (
+              <Text style={styles.warnTxt}>⚠️ Noch keine Raum-Maße gesetzt — ohne Maße ist der Grundriss unskaliert. Setze sie in Schritt „Eich/Maße“.</Text>
+            )}
+            <TouchableOpacity style={styles.btn} onPress={doAnalyze} disabled={busy}>
+              <Text style={styles.btnText}>{busy ? '⏳ …' : '🔍 Raum digitalisieren'}</Text>
+            </TouchableOpacity>
+            {analisiert && <Text style={styles.hint}>✓ Digitalisierung abgeschlossen — {room.objekte.length} Objekt(e) erkannt.</Text>}
+          </View>
+        );
+      case 3: // Objekt bearbeiten
+        return (
+          <View>
+            <Text style={styles.stepTitle}>Objekt bearbeiten</Text>
+            <Text style={styles.hint}>Ergänze Objekte manuell, lösche oder verschiebe sie im Grundriss per Drag.</Text>
+            <View style={styles.card}>
+              <Text style={styles.cardTitle2}>Objekte (mit Maßen)</Text>
+              <Text style={styles.caption}>Hilf der KI mit exakten Objekt-Maßen (cm).</Text>
+              <TextInput style={styles.input} value={objName} onChangeText={setObjName} placeholder="Objekt-Name (z.B. Sofa)" placeholderTextColor={colors.textMuted} />
+              <View style={styles.row2}>
+                <TextInput style={[styles.input, { flex: 1, marginRight: spacing.xs }]} value={objB} onChangeText={setObjB} placeholder="Breite cm" keyboardType="numeric" placeholderTextColor={colors.textMuted} />
+                <TextInput style={[styles.input, { flex: 1, marginLeft: spacing.xs }]} value={objT} onChangeText={setObjT} placeholder="Tiefe cm" keyboardType="numeric" placeholderTextColor={colors.textMuted} />
+              </View>
+              <TouchableOpacity style={[styles.btn, styles.btnPrimary]} onPress={saveObject}>
+                <Text style={styles.btnText}>➕ Objekt hinzufügen</Text>
+              </TouchableOpacity>
+              {room.objekte.length > 0 && (
+                <View style={{ marginTop: spacing.md }}>
+                  <Text style={styles.caption}>Erfasste Objekte:</Text>
+                  {room.objekte.map((o) => (
+                    <View key={o.id} style={styles.objRow}>
+                      <Text style={styles.objText}>{o.name} — {Math.round(o.breite_cm)}×{Math.round(o.tiefe_cm)} cm</Text>
+                      <TouchableOpacity onPress={() => confirmDelObject(o.id, o.name)}>
+                        <Text style={styles.objDel}>🗑</Text>
+                      </TouchableOpacity>
+                    </View>
+                  ))}
+                </View>
+              )}
+            </View>
+            {hasMaße ? (
+              <GrundrissEditor
+                breite_cm={room.raum_breite_cm!}
+                tiefe_cm={room.raum_tiefe_cm!}
+                objekte={room.objekte}
+                vorschlag={vorschlag ?? undefined}
+                onMove={onObjectMove}
+                onRotate={onObjectRotate}
+              />
+            ) : (
+              <Text style={styles.hint}>Setze zuerst Raum-Maße (Schritt „Eich/Maße“), damit der Grundriss erscheint.</Text>
+            )}
+          </View>
+        );
+      case 4: // Optimieren
+        return (
+          <View>
+            <Text style={styles.stepTitle}>Optimieren</Text>
+            <Text style={styles.hint}>Die KI schlägt ein optimales Layout für {room.ziel ? `„${room.ziel}“` : 'dein Ziel'} vor.</Text>
+            {!analisiert && !hasMaße && (
+              <Text style={styles.warnTxt}>⚠️ Noch keine Maße/Objekte — erst Schritte 1–3 bearbeiten.</Text>
+            )}
+            <TouchableOpacity style={[styles.btn, styles.btnPrimary]} onPress={doSuggest} disabled={busy}>
+              <Text style={styles.btnText}>{busy ? '⏳ …' : '✨ KI-Optimierung vorschlagen'}</Text>
+            </TouchableOpacity>
+            {(begruendung || neueMoebel.length > 0) && (
+              <View style={styles.card}>
+                {begruendung ? <Text style={styles.caption}>{begruendung}</Text> : null}
+                {neueMoebel.length > 0 && (
+                  <>
+                    <Text style={[styles.cardTitle2, { marginTop: spacing.xs }]}>🛒 Neue Möbel-Vorschläge</Text>
+                    {neueMoebel.map((m, i) => (
+                      <Text key={i} style={styles.tipp}>
+                        • {m.name} ({Math.round(m.breite_cm)}×{Math.round(m.tiefe_cm)} cm){m.kauf_hinweis ? ` — ${m.kauf_hinweis}` : ''}
+                      </Text>
+                    ))}
+                  </>
+                )}
+              </View>
+            )}
+            {layoutId !== null && (
+              <Text style={styles.hint}>✓ Layout erstellt — weiter zu „Bewerten“ für die KI-Einschätzung.</Text>
+            )}
+          </View>
+        );
+      case 5: // Bewerten
+        return (
+          <View>
+            <Text style={styles.stepTitle}>Bewerten</Text>
+            <Text style={styles.hint}>Lass die KI dein Layout bewerten und Tipps geben.</Text>
+            {layoutId !== null ? (
+              <>
+                {bewerteButton}
+                {bewertung && (
+                  <View style={styles.card}>
+                    <Text style={styles.cardTitle2}>Bewertung</Text>
+                    <Text style={styles.scoreRow}>🎯 Funktionalität: {bewertung.funktionalitaet}/100</Text>
+                    <Text style={styles.scoreRow}>🎨 Ästhetik: {bewertung.aesthetik}/100</Text>
+                    <Text style={[styles.scoreRow, { fontWeight: '700' }]}>Gesamt: {bewertung.gesamt}/100</Text>
+                    <Text style={styles.caption}>{bewertung.kommentar}</Text>
+                    {Array.isArray(bewertung.tipps) && bewertung.tipps.length > 0 && (
+                      <>
+                        <Text style={[styles.caption, { fontWeight: '700', marginTop: spacing.xs }]}>💡 Tipps</Text>
+                        {bewertung.tipps.map((t: string, i: number) => (
+                          <Text key={i} style={styles.tipp}>• {t}</Text>
+                        ))}
+                      </>
+                    )}
+                  </View>
+                )}
+              </>
+            ) : (
+              <>
+                <TouchableOpacity style={styles.btn} onPress={doEvaluate} disabled={busy}>
+                  <Text style={styles.btnText}>{busy ? '⏳ …' : '⭐ Layout bewerten'}</Text>
+                </TouchableOpacity>
+                <Text style={styles.hint}>Noch kein KI-Layout vorhanden — erst in Schritt „Optimieren“ erzeugen.</Text>
+              </>
+            )}
+          </View>
+        );
+      default:
+        return null;
+    }
+  };
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <Text style={styles.header}>{room.name}</Text>
       {msg ? <Text style={[styles.msg, msgError && styles.msgError]}>{msg}</Text> : null}
 
-      {/* Fotos: Aufnahme + Previews */}
-      <TouchableOpacity style={styles.btn} onPress={pickPhoto}>
-        <Text style={styles.btnText}>📷 Foto aufnehmen</Text>
-      </TouchableOpacity>
-      <TouchableOpacity style={styles.btn} onPress={pickFromGallery}>
-        <Text style={styles.btnText}>🖼️ Fotos aus Galerie</Text>
-      </TouchableOpacity>
-      {room.photos.length > 0 ? (
-        <Text style={styles.sectionLabel}>Fotos ({room.photos.length}) — tippen zum Vergrößern</Text>
-      ) : (
-        <Text style={styles.hint}>Noch keine Fotos. Aufnahme → erscheint hier als Vorschau.</Text>
-      )}
-      <View style={styles.photoRow}>
-        {room.photos.map((p) => (
-          <TouchableOpacity key={p.id} onPress={() => setFullPhoto(`${BRIDGE_BASE}${p.url}`)}>
-            <Image source={{ uri: `${BRIDGE_BASE}${p.url}` }} style={styles.thumb} />
+      {/* #1 Fortschritt / Chunk-Navigation */}
+      <View style={styles.progressRow}>
+        {STEP_NAMES.map((s, i) => (
+          <TouchableOpacity
+            key={s}
+            style={[styles.chunk, i === activeStep && styles.chunkActive, i < activeStep && styles.chunkDone]}
+            onPress={() => goTo(i)}
+          >
+            <Text style={[styles.chunkText, i === activeStep && styles.chunkTextActive]}>
+              {i < activeStep ? '✓ ' : ''}{s}
+            </Text>
           </TouchableOpacity>
         ))}
       </View>
 
-      {/* Eich-Referenz */}
-      <View style={styles.card}>
-        <Text style={styles.cardTitle2}>Eich-Referenz</Text>
-        <Text style={styles.caption}>Eine bekannte Länge gibt der KI den Maßstab.</Text>
-        <View style={styles.presetRow}>
-          {EICH_PRESETS.map((p) => (
-            <TouchableOpacity
-              key={p.label}
-              style={[styles.presetChip, p.cm !== null && styles.presetChipAccent]}
-              onPress={() => {
-                if (p.cm !== null) { setEich(String(p.cm)); setEichBesch(p.beschreibung); }
-                else { setEich(''); setEichBesch(''); } // "Eigene Länge" -> Freitext erlauben
-              }}
-            >
-              <Text style={[styles.presetText, p.cm !== null && styles.presetTextAccent]}>{p.label}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-        <TextInput style={styles.input} value={eich} onChangeText={setEich} placeholder="Länge in cm (z.B. 90)" keyboardType="numeric" placeholderTextColor={colors.textMuted} />
-        <TextInput style={styles.input} value={eichBesch} onChangeText={setEichBesch} placeholder="worauf? z.B. Türbreite" placeholderTextColor={colors.textMuted} />
-        <Text style={[styles.cardTitle2, { marginTop: spacing.md }]}>Raum-Ziel</Text>
-        <TextInput style={styles.input} value={ziel} onChangeText={setZiel} placeholder="z.B. max Stauraum / Home-Office" placeholderTextColor={colors.textMuted} />
-        <TouchableOpacity style={[styles.btn, styles.btnSecondary]} onPress={saveEich}>
-          <Text style={styles.btnText}>💾 Speichern</Text>
+      {/* Nur der aktive Schritt als Hauptinhalt */}
+      {schrittInhalt()}
+
+      {/* Zurück / Weiter */}
+      <View style={styles.navRow}>
+        <TouchableOpacity
+          style={[styles.navBtn, activeStep === 0 && styles.navBtnDisabled]}
+          onPress={() => goTo(activeStep - 1)}
+          disabled={activeStep === 0}
+        >
+          <Text style={styles.navText}>◀ Zurück</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.navBtn, styles.navBtnPrimary, activeStep === STEP_NAMES.length - 1 && styles.navBtnDisabled]}
+          onPress={() => goTo(activeStep + 1)}
+          disabled={activeStep === STEP_NAMES.length - 1}
+        >
+          <Text style={styles.navText}>Weiter ▶</Text>
         </TouchableOpacity>
       </View>
-
-      {/* Objekte manuell hinzufügen */}
-      <View style={styles.card}>
-        <Text style={styles.cardTitle2}>Objekte (mit Maßen)</Text>
-        <Text style={styles.caption}>Hilf der KI mit exakten Objekt-Maßen (cm).</Text>
-        <TextInput style={styles.input} value={objName} onChangeText={setObjName} placeholder="Objekt-Name (z.B. Sofa)" placeholderTextColor={colors.textMuted} />
-        <View style={styles.row2}>
-          <TextInput style={[styles.input, { flex: 1, marginRight: spacing.xs }]} value={objB} onChangeText={setObjB} placeholder="Breite cm" keyboardType="numeric" placeholderTextColor={colors.textMuted} />
-          <TextInput style={[styles.input, { flex: 1, marginLeft: spacing.xs }]} value={objT} onChangeText={setObjT} placeholder="Tiefe cm" keyboardType="numeric" placeholderTextColor={colors.textMuted} />
-        </View>
-        <TouchableOpacity style={[styles.btn, styles.btnPrimary]} onPress={saveObject}>
-          <Text style={styles.btnText}>➕ Objekt hinzufügen</Text>
-        </TouchableOpacity>
-        {room.objekte.length > 0 && (
-          <View style={{ marginTop: spacing.md }}>
-            <Text style={styles.caption}>Erfasste Objekte:</Text>
-            {room.objekte.map((o) => (
-              <View key={o.id} style={styles.objRow}>
-                <Text style={styles.objText}>{o.name} — {Math.round(o.breite_cm)}×{Math.round(o.tiefe_cm)} cm</Text>
-                <TouchableOpacity onPress={() => confirmDelObject(o.id, o.name)}>
-                  <Text style={styles.objDel}>🗑</Text>
-                </TouchableOpacity>
-              </View>
-            ))}
-          </View>
-        )}
-      </View>
-
-      {/* Analyse */}
-      <TouchableOpacity style={styles.btn} onPress={doAnalyze} disabled={busy}>
-        <Text style={styles.btnText}>{busy ? '⏳ …' : '🔍 Raum digitalisieren'}</Text>
-      </TouchableOpacity>
-
-      {/* KI-Layout */}
-      <TouchableOpacity style={[styles.btn, styles.btnPrimary]} onPress={doSuggest} disabled={busy}>
-        <Text style={styles.btnText}>{busy ? '⏳ …' : '✨ KI-Optimierung vorschlagen'}</Text>
-      </TouchableOpacity>
-      {layoutId && (
-        <TouchableOpacity style={styles.btn} onPress={doEvaluate} disabled={busy}>
-          <Text style={styles.btnText}>⭐ Layout bewerten</Text>
-        </TouchableOpacity>
-      )}
-
-      {/* Top-Down-Grundriss — unter dem Optimieren-Button, damit der Vorschlag sichtbar ist */}
-      {room.raum_breite_cm && room.raum_tiefe_cm && (
-        <GrundrissEditor
-          breite_cm={room.raum_breite_cm}
-          tiefe_cm={room.raum_tiefe_cm}
-          objekte={room.objekte}
-          vorschlag={vorschlag ?? undefined}
-          onMove={onObjectMove}
-        />
-      )}
-
-      {/* KI-Begründung + neue Möbel-Vorschläge */}
-      {(begruendung || neueMoebel.length > 0) && (
-        <View style={styles.card}>
-          {begruendung ? <Text style={styles.caption}>{begruendung}</Text> : null}
-          {neueMoebel.length > 0 && (
-            <>
-              <Text style={[styles.cardTitle2, { marginTop: spacing.xs }]}>🛒 Neue Möbel-Vorschläge</Text>
-              {neueMoebel.map((m, i) => (
-                <Text key={i} style={styles.tipp}>
-                  • {m.name} ({Math.round(m.breite_cm)}×{Math.round(m.tiefe_cm)} cm){m.kauf_hinweis ? ` — ${m.kauf_hinweis}` : ''}
-                </Text>
-              ))}
-            </>
-          )}
-        </View>
-      )}
-
-      {/* Bewertung */}
-      {bewertung && (
-        <View style={styles.card}>
-          <Text style={styles.cardTitle2}>Bewertung</Text>
-          <Text style={styles.scoreRow}>🎯 Funktionalität: {bewertung.funktionalitaet}/100</Text>
-          <Text style={styles.scoreRow}>🎨 Ästhetik: {bewertung.aesthetik}/100</Text>
-          <Text style={[styles.scoreRow, { fontWeight: '700' }]}>Gesamt: {bewertung.gesamt}/100</Text>
-          <Text style={styles.caption}>{bewertung.kommentar}</Text>
-          {Array.isArray(bewertung.tipps) && bewertung.tipps.length > 0 && (
-            <>
-              <Text style={[styles.caption, { fontWeight: '700', marginTop: spacing.xs }]}>💡 Tipps</Text>
-              {bewertung.tipps.map((t: string, i: number) => (
-                <Text key={i} style={styles.tipp}>• {t}</Text>
-              ))}
-            </>
-          )}
-        </View>
-      )}
 
       {/* Fullscreen-Foto-Modal */}
       <Modal visible={fullPhoto !== null} transparent animationType="fade" onRequestClose={() => setFullPhoto(null)}>
@@ -334,6 +526,7 @@ const styles = StyleSheet.create({
   msg: { color: colors.textSecondary, marginBottom: spacing.md, fontSize: type.caption },
   msgError: { color: colors.statusError, fontWeight: '600' },
   hint: { color: colors.textMuted, fontSize: type.caption, marginVertical: spacing.sm },
+  warnTxt: { color: colors.statusWarn, fontSize: type.caption, marginVertical: spacing.sm },
   sectionLabel: { color: colors.textSecondary, fontSize: type.caption, marginTop: spacing.md, marginBottom: 4 },
   card: { backgroundColor: colors.bgSurface, borderRadius: 12, padding: spacing.lg, marginVertical: spacing.sm, borderWidth: 1, borderColor: colors.border },
   cardTitle2: { color: colors.textPrimary, fontSize: type.title, fontWeight: '600', marginBottom: 4 },
@@ -362,4 +555,19 @@ const styles = StyleSheet.create({
   modal: { flex: 1, backgroundColor: 'rgba(0,0,0,0.92)', justifyContent: 'center', alignItems: 'center' },
   fullImg: { width: '100%', height: '80%' },
   modalClose: { color: colors.textPrimary, marginTop: spacing.lg, fontSize: type.body },
+  stepTitle: { color: colors.textPrimary, fontSize: type.heading, fontWeight: '700', marginTop: spacing.sm, marginBottom: 4 },
+  progressRow: { flexDirection: 'row', flexWrap: 'wrap', marginVertical: spacing.sm, gap: 6 },
+  chunk: { backgroundColor: colors.bgElevated, borderWidth: 1, borderColor: colors.border, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 5 },
+  chunkActive: { backgroundColor: colors.accentSubtle, borderColor: colors.accentPrimary },
+  chunkDone: { backgroundColor: colors.accentSubtle, borderColor: colors.accentPrimary },
+  chunkText: { color: colors.textSecondary, fontSize: type.caption },
+  chunkTextActive: { color: colors.textPrimary, fontWeight: '600' },
+  navRow: { flexDirection: 'row', marginTop: spacing.lg },
+  navBtn: { flex: 1, backgroundColor: colors.bgElevated, borderRadius: 10, padding: spacing.md, alignItems: 'center', marginHorizontal: spacing.xs, borderWidth: 1, borderColor: colors.border },
+  navBtnPrimary: { backgroundColor: colors.accentPrimary, borderColor: colors.accentPrimary },
+  navBtnDisabled: { opacity: 0.4 },
+  navText: { color: colors.textPrimary, fontWeight: '600', fontSize: type.body },
+  maßeRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: colors.bgSurface, borderRadius: 12, padding: spacing.md, marginVertical: spacing.sm, borderWidth: 1, borderColor: colors.border },
+  maßeText: { color: colors.textPrimary, fontSize: type.body },
+  maßeEdit: { color: colors.accentPrimary, fontSize: type.caption, fontWeight: '600' },
 });
