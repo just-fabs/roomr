@@ -325,7 +325,12 @@ def evaluate(layout_id: int, body: LayoutRequest, dbs: Session = _db()):
     if not l:
         raise HTTPException(404, "Layout nicht gefunden")
     r = dbs.query(db.Room).get(l.room_id)
-    result = vision.evaluate_layout(r.raum_breite_cm, r.raum_tiefe_cm, l.objects_json, body.ziel or r.ziel)
+    # Maße wie bei suggest herleiten, wenn nicht durch Analyse gesetzt -> nie "None x None" im Prompt
+    bw = r.raum_breite_cm if r.raum_breite_cm else _derive_bw(r.objects)
+    th = r.raum_tiefe_cm if r.raum_tiefe_cm else _derive_th(r.objects)
+    if bw is None or th is None:
+        raise HTTPException(400, "Raummaße unbekannt — erst analysieren oder Objekte mit Maßen anlegen")
+    result = vision.evaluate_layout(bw, th, l.objects_json, body.ziel or r.ziel)
     l.score_funktionalitaet = result.get("funktionalitaet")
     l.score_aesthetik = result.get("aesthetik")
     l.score_gesamt = result.get("gesamt")

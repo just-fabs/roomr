@@ -48,9 +48,16 @@ export default function GrundrissEditor({ breite_cm, tiefe_cm, objekte, vorschla
   // ohne das würde ein 2. Drag wieder von der ggf. veralteten Server-Prop `o.x` aus rechnen).
   const originRef = useRef<Record<string, { x: number; y: number }>>({});
 
-  // Modus-Wechsel: alte Drag-Overrides verwerfen, sonst hängt eine Position aus dem
-  // anderen Modus nach.
-  useEffect(() => { setPosOverride({}); }, [mode]);
+  // Modus-Wechsel: alte Drag-Overrides aus dem ANDEREN Modus verwerfen.
+  // Nur die synthetischen Vorschlag-Keys löschen (nicht die echten Objekt-Drags),
+  // damit eine gezogene Position den Wechsel nach "Vorschlag" überlebt.
+  useEffect(() => {
+    setPosOverride((p) => {
+      const next: Record<string, { x: number; y: number }> = {};
+      for (const k of Object.keys(p)) if (!k.startsWith('vorschlag-')) next[k] = p[k];
+      return next;
+    });
+  }, [mode]);
 
   // Neuer KI-Vorschlag: alte Vorschlag-Positionen verwerfen (schweben sonst über neuen
   // Raummaßen) + automatisch in die Vorschlag-Ansicht wechseln.
@@ -61,6 +68,7 @@ export default function GrundrissEditor({ breite_cm, tiefe_cm, objekte, vorschla
       return next;
     });
     if (vorschlag && vorschlag.length > 0) setMode('vorschlag');
+    else if (mode !== 'jetzt') setMode('jetzt'); // Vorschlag verschwunden -> zurück auf "Jetzt" (keine Sackgasse)
   }, [vorschlag]);
 
   const pxPerCm = computePxPerCm(breite_cm, tiefe_cm);
