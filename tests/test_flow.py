@@ -129,6 +129,8 @@ async def test_analyze_requires_photo(client):
     rid = r.json()["id"]
     r = await client.post(f"/api/rooms/{rid}/analyze")
     assert r.status_code == 400  # keine Fotos
+    # Klare Meldung muss im Client-erwarteten error.message-Format ankommen
+    assert "Fotos" in r.json()["error"]["message"]
 
 
 async def test_analyze_requires_eich(client):
@@ -138,3 +140,4 @@ async def test_analyze_requires_eich(client):
     await client.post(f"/api/rooms/{rid}/photos", files=files)
     r = await client.post(f"/api/rooms/{rid}/analyze")
     assert r.status_code == 400  # Eich-Referenz fehlt
+    assert "Eich-Referenz" in r.json()["error"]["message"]

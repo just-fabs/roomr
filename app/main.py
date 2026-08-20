@@ -3,7 +3,7 @@ import json
 from contextlib import asynccontextmanager
 
 import httpx
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
@@ -15,10 +15,20 @@ async def lifespan(app: FastAPI):
     import os
     from app.settings import settings
     os.makedirs(settings.upload_dir, exist_ok=True)
+    from app.db import init_db
+    init_db()  # legt Tabellen an, wenn Datenbank neu/leer ist
     yield
 
 
 app = FastAPI(title="Roomr Backend", version="0.1.0", lifespan=lifespan)
+
+
+@app.exception_handler(HTTPException)
+async def http_exception_handler(request: Request, exc: HTTPException):
+    # Router wirft HTTPException(400/404, "klarer Text") — ohne diesen Handler
+    # liefert FastAPI nur {"detail": ...}, aber der Mobile-Client liest error.message
+    # (siehe die anderen Handler unten), wodurch die klare Meldung verloren ging.
+    return JSONResponse(status_code=exc.status_code, content={"error": {"code": "ERR_REQUEST", "message": exc.detail, "details": {}}})
 
 
 @app.exception_handler(httpx.HTTPError)

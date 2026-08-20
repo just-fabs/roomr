@@ -4,15 +4,26 @@
  */
 /* eslint-disable */
 import React from 'react';
+import { Alert } from 'react-native';
 import { render, fireEvent, waitFor, act } from '@testing-library/react-native';
 import RoomsScreen from '../src/screens/RoomsScreen';
 
 const mockListRooms = jest.fn();
 const mockCreateRoom = jest.fn();
+const mockDeleteRoom = jest.fn();
+const mockDeleteAllRooms = jest.fn();
 jest.mock('../src/api/client', () => ({
   listRooms: (...a: unknown[]) => mockListRooms(...a),
   createRoom: (...a: unknown[]) => mockCreateRoom(...a),
+  deleteRoom: (...a: unknown[]) => mockDeleteRoom(...a),
+  deleteAllRooms: (...a: unknown[]) => mockDeleteAllRooms(...a),
 }));
+
+// Alert.alert per Default: immer den letzten Button drücken (die "weitermachen"-Option)
+function pressLastButton(...args: unknown[]) {
+  const buttons = args[2] as { text: string; onPress?: () => void }[] | undefined;
+  buttons?.[buttons.length - 1]?.onPress?.();
+}
 
 const mockNavigate = jest.fn();
 jest.mock('@react-navigation/native', () => ({
@@ -73,5 +84,34 @@ describe('RoomsScreen', () => {
     await waitFor(() => {
       expect(mockCreateRoom).not.toHaveBeenCalled();
     });
+  });
+
+  test('Alle löschen: erst nach ZWEI Bestätigungen wird deleteAllRooms aufgerufen', async () => {
+    const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(pressLastButton);
+    mockDeleteAllRooms.mockResolvedValue({ ok: true, deleted: 2 });
+
+    const view = await render(<RoomsScreen />);
+    await view.findByText('Wohnzimmer');
+    await act(async () => { fireEvent.press(view.getByTestId('deleteAllRoomsBtn')); });
+
+    expect(alertSpy).toHaveBeenCalledTimes(2); // 1. + 2. Bestätigung
+    await waitFor(() => expect(mockDeleteAllRooms).toHaveBeenCalledTimes(1));
+    await view.findByText(/Alle 2 Räume gelöscht/);
+    alertSpy.mockRestore();
+  });
+
+  test('Alle löschen: Abbruch bei 1. Bestätigung -> kein Löschen', async () => {
+    const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation((...args: unknown[]) => {
+      const buttons = args[2] as { text: string; onPress?: () => void }[];
+      buttons[0].onPress?.(); // "Abbrechen"
+    });
+
+    const view = await render(<RoomsScreen />);
+    await view.findByText('Wohnzimmer');
+    await act(async () => { fireEvent.press(view.getByTestId('deleteAllRoomsBtn')); });
+
+    expect(alertSpy).toHaveBeenCalledTimes(1); // 2. Bestätigung nie erreicht
+    expect(mockDeleteAllRooms).not.toHaveBeenCalled();
+    alertSpy.mockRestore();
   });
 });

@@ -13,7 +13,7 @@ Base = declarative_base()
 _db_path = f"{settings.upload_dir.rstrip('/')}/../roomr.db" if settings.upload_dir else "roomr.db"
 # Normiere zu absolutem Pfad unter Repo/data
 import os
-_abs = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "data", "roomr.db"))
+_abs = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "data", "roomr.db"))
 os.makedirs(os.path.dirname(_abs), exist_ok=True)
 
 engine = create_engine(f"sqlite:///{_abs}", connect_args={"check_same_thread": False})

@@ -37,6 +37,8 @@ export const updateRoom = (id: number, patch: Record<string, unknown>) =>
   api(`/api/rooms/${id}/update`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) });
 export const deleteRoom = (id: number) =>
   api(`/api/rooms/${id}`, { method: 'DELETE' });
+export const deleteAllRooms = () =>
+  api<{ ok: boolean; deleted: number }>('/api/rooms', { method: 'DELETE' });
 
 // Manuelle Objekte (Nutzer gibt Name + Maße an)
 export const addObject = (roomId: number, obj: { name: string; kategorie?: string; breite_cm: number; tiefe_cm: number; hoehe_cm?: number }) =>

@@ -82,3 +82,41 @@ async def test_suggest_error_without_dims_or_objects(client):
     rid = await _mk_room(client, "Nichts")
     r = await client.post(f"/api/rooms/{rid}/layout/suggest", json={"ziel": "x"})
     assert r.status_code == 400
+
+
+@pytest.fixture
+async def isolated_client(tmp_path, monkeypatch):
+    # eigene SQLite-Datei: app/db.py zeigt normalerweise auf die geteilte Prod-DB
+    # (Pfad-Bug, siehe Befund) — DELETE /api/rooms darf die NICHT treffen.
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from app import db
+    from app.main import app
+
+    engine = create_engine(f"sqlite:///{tmp_path}/isolated.db", connect_args={"check_same_thread": False})
+    db.Base.metadata.create_all(engine)
+    TestSession = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+    monkeypatch.setattr(db, "SessionLocal", TestSession)
+
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
+        yield c
+
+
+async def test_delete_all_rooms(isolated_client):
+    await _mk_room(isolated_client, "Raum1")
+    await _mk_room(isolated_client, "Raum2")
+    r = await isolated_client.delete("/api/rooms")
+    assert r.status_code == 200
+    assert r.json()["deleted"] == 2
+    g = await isolated_client.get("/api/rooms")
+    assert g.json() == []
+
+
+async def test_delete_all_rooms_removes_relations(isolated_client):
+    rid = await _mk_room(isolated_client, "MitFoto")
+    files = {"file": ("a.jpg", io.BytesIO(b"fake"), "image/jpeg")}
+    await isolated_client.post(f"/api/rooms/{rid}/photos", files=files)
+    r = await isolated_client.delete("/api/rooms")
+    assert r.json()["deleted"] == 1
+    assert (await isolated_client.get(f"/api/rooms/{rid}")).status_code == 404

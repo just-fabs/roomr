@@ -4,7 +4,7 @@ import React, { useCallback, useState } from 'react';
 import { View, Text, FlatList, TouchableOpacity, StyleSheet, TextInput, ActivityIndicator, Alert } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
-import { listRooms, createRoom, deleteRoom } from '../api/client';
+import { listRooms, createRoom, deleteRoom, deleteAllRooms } from '../api/client';
 import { colors, spacing, type } from '../theme';
 import type { RoomsNavProps } from '../types';
 
@@ -39,6 +39,36 @@ export default function RoomsScreen() {
     } catch (e) {
       setError('Konnte Raum nicht anlegen. Backend/Tailscale prüfen.');
     }
+  }
+
+  function confirmDeleteAll() {
+    if (rooms.length === 0) return;
+    Alert.alert('Alle Räume löschen?', `${rooms.length} Raum/Räume werden zur Löschung vorgemerkt.`, [
+      { text: 'Abbrechen', style: 'cancel' },
+      { text: 'Weiter', style: 'destructive', onPress: confirmDeleteAllFinal },
+    ]);
+  }
+
+  function confirmDeleteAllFinal() {
+    Alert.alert(
+      'Wirklich ALLE löschen?',
+      'Sämtliche Räume inkl. Fotos, Objekte und Layouts werden unwiderruflich entfernt.',
+      [
+        { text: 'Abbrechen', style: 'cancel' },
+        {
+          text: 'Alle löschen', style: 'destructive',
+          onPress: async () => {
+            try {
+              const r = await deleteAllRooms();
+              setRooms([]);
+              setError(`Alle ${r.deleted} Räume gelöscht`);
+            } catch (e) {
+              setError('Löschen fehlgeschlagen.');
+            }
+          },
+        },
+      ],
+    );
   }
 
   function confirmDelete(roomId: number, name: string) {
@@ -94,6 +124,11 @@ export default function RoomsScreen() {
           <Text style={styles.addBtnText}>+</Text>
         </TouchableOpacity>
       </View>
+      {rooms.length > 0 && (
+        <TouchableOpacity style={styles.deleteAllBtn} onPress={confirmDeleteAll} testID="deleteAllRoomsBtn">
+          <Text style={styles.deleteAllBtnText}>🗑 Alle Räume löschen</Text>
+        </TouchableOpacity>
+      )}
     </View>
   );
 }
@@ -113,4 +148,6 @@ const styles = StyleSheet.create({
   input: { flex: 1, backgroundColor: colors.bgSurface, borderWidth: 1, borderColor: colors.border, borderRadius: 10, padding: spacing.md, color: colors.textPrimary, marginRight: spacing.md },
   addBtn: { backgroundColor: colors.accentPrimary, width: 48, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   addBtnText: { color: '#fff', fontSize: 26, fontWeight: '700' },
+  deleteAllBtn: { marginTop: spacing.md, borderRadius: 10, padding: spacing.md, alignItems: 'center', backgroundColor: `${colors.statusError}22`, borderWidth: 1, borderColor: colors.statusError },
+  deleteAllBtnText: { color: colors.statusError, fontWeight: '600', fontSize: type.body },
 });

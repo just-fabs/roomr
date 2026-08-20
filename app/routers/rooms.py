@@ -101,7 +101,24 @@ def delete_room(room_id: int, dbs: Session = _db()):
     r = dbs.query(db.Room).get(room_id)
     if not r:
         raise HTTPException(404, "Raum nicht gefunden")
-    # Fotos-Dateien entfernen
+    _delete_room_files(r)
+    dbs.delete(r)  # cascade entfernt Photos/Objekte/Layouts via DB-Relations
+    dbs.commit()
+    return {"ok": True, "deleted": room_id}
+
+
+@router.delete("/rooms")
+def delete_all_rooms(dbs: Session = _db()):
+    rooms = dbs.query(db.Room).all()
+    count = len(rooms)
+    for r in rooms:
+        _delete_room_files(r)
+        dbs.delete(r)
+    dbs.commit()
+    return {"ok": True, "deleted": count}
+
+
+def _delete_room_files(r: "db.Room") -> None:
     for p in r.photos:
         try:
             path = os.path.join(settings.upload_dir, os.path.basename(p.url))
@@ -109,9 +126,6 @@ def delete_room(room_id: int, dbs: Session = _db()):
                 os.remove(path)
         except OSError:
             pass
-    dbs.delete(r)  # cascade entfernt Photos/Objekte/Layouts via DB-Relations
-    dbs.commit()
-    return {"ok": True, "deleted": room_id}
 
 
 # ── Manuelle Objekte (damit Nutzer Objekte mit Maßen selbst angeben kann) ─
