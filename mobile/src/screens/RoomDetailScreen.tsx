@@ -38,7 +38,6 @@ export default function RoomDetailScreen({ route }: RoomDetailNavProps) {
   const [fullPhoto, setFullPhoto] = useState<string | null>(null);
   // S1: /uploads verlangt ein JWT — <Image> kann keinen Header setzen, daher Token als Query-Param
   const [imgToken, setImgToken] = useState<string | null>(null);
-  useEffect(() => { getAuthToken().then(setImgToken); }, []);
   const photoUrl = (url: string) => `${BRIDGE_BASE}${url}${imgToken ? `?token=${imgToken}` : ''}`;
 
   // #3 Raum-Maße manuell setzen
@@ -96,6 +95,7 @@ export default function RoomDetailScreen({ route }: RoomDetailNavProps) {
   const load = useCallback(async () => {
     try {
       const r = await getRoom(roomId);
+      getAuthToken().then(setImgToken); // Token bei jedem Load frisch holen, sonst 401 nach Ablauf
       setRoom(r);
       setEich(r.eich_referenz_cm ? String(r.eich_referenz_cm) : '');
       setEichBesch(r.eich_referenz_beschreibung || '');
