@@ -9,9 +9,10 @@ from sqlalchemy.orm import Session
 
 from app import db
 from app.core import vision
+from app.core.auth import require_auth
 from app.settings import settings
 
-router = APIRouter(prefix="/api", tags=["room"])
+router = APIRouter(prefix="/api", tags=["room"], dependencies=[Depends(require_auth)])
 
 
 # ── Schemas ────────────────────────────────────────────────────────────
@@ -163,6 +164,11 @@ def update_object(room_id: int, object_id: int, body: ObjectUpdate, dbs: Session
     for k, v in body.dict(exclude_none=True).items():
         setattr(obj, k, v)
     if body.x is not None or body.y is not None:
+        # Nutzer hat das KI-Objekt per Drag korrigiert -> als manuell überarbeitet
+        # markieren, damit die nächste Re-Analyse es nicht mehr löscht. Nur bei
+        # Positionsänderung, nicht bei reiner Rotation (kein manueller Aufwand).
+        if obj.source == "ai":
+            obj.source = "manual"
         room = dbs.query(db.Room).get(room_id)
         obj.x, obj.y = _clamp_to_room(obj.x, obj.y, obj.breite_cm, obj.tiefe_cm, room.raum_breite_cm, room.raum_tiefe_cm)
     dbs.commit()

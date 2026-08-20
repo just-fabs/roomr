@@ -1,11 +1,49 @@
 // API-Client für Roomr-Backend
 /* eslint-disable */
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
 // SICHERER Zugriff über Tailscale-IP (Zero-Trust). Handy muss im Tailnet sein.
 export const BRIDGE_BASE = 'http://100.126.26.21:8791';
 
+// Einzelnutzer-Login: Roomr läuft nur für ein Gerät im Tailnet, daher die
+// Zugangsdaten fix hier hinterlegt statt eine eigene Login-UI zu bauen.
+const DEVICE_USER = 'fabian';
+const DEVICE_PASSWORD = 'REMOVED_DEVICE_PASSWORD';
+const TOKEN_KEY = 'roomr_token';
+
+let tokenPromise: Promise<string> | null = null;
+
+async function login(): Promise<string> {
+  const res = await fetch(`${BRIDGE_BASE}/api/auth/token`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: DEVICE_USER, password: DEVICE_PASSWORD }),
+  });
+  const body = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(body?.error?.message ?? 'Login fehlgeschlagen');
+  const token = body.access_token as string;
+  await AsyncStorage.setItem(TOKEN_KEY, token);
+  return token;
+}
+
+async function getToken(): Promise<string> {
+  if (!tokenPromise) {
+    tokenPromise = AsyncStorage.getItem(TOKEN_KEY).then((t) => t ?? login());
+  }
+  return tokenPromise;
+}
+
 export async function api<T = unknown>(path: string, options: RequestInit = {}): Promise<T> {
   const headers = { ...((options.headers as Record<string, string>) || {}) };
-  const res = await fetch(`${BRIDGE_BASE}${path}`, { ...options, headers });
+  headers.Authorization = `Bearer ${await getToken()}`;
+  let res = await fetch(`${BRIDGE_BASE}${path}`, { ...options, headers });
+  if (res.status === 401) {
+    // Token abgelaufen (1h Gültigkeit) -> neu einloggen, einmal wiederholen
+    const fresh = await login();
+    tokenPromise = Promise.resolve(fresh);
+    headers.Authorization = `Bearer ${fresh}`;
+    res = await fetch(`${BRIDGE_BASE}${path}`, { ...options, headers });
+  }
   const body = await res.json().catch(() => null);
   if (!res.ok) {
     throw new Error(body?.error?.message ?? `Fehler ${res.status}`);

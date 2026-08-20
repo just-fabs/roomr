@@ -6,12 +6,12 @@ import pytest
 
 
 @pytest.fixture
-async def client():
+async def client(auth_headers):
     from app.main import app
     from app.db import init_db
     init_db()
     transport = httpx.ASGITransport(app=app)
-    async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
+    async with httpx.AsyncClient(transport=transport, base_url="http://test", headers=auth_headers) as c:
         yield c
 
 
@@ -85,7 +85,7 @@ async def test_suggest_error_without_dims_or_objects(client):
 
 
 @pytest.fixture
-async def isolated_client(tmp_path, monkeypatch):
+async def isolated_client(tmp_path, monkeypatch, auth_headers):
     # eigene SQLite-Datei: app/db.py zeigt normalerweise auf die geteilte Prod-DB
     # (Pfad-Bug, siehe Befund) — DELETE /api/rooms darf die NICHT treffen.
     from sqlalchemy import create_engine
@@ -99,7 +99,7 @@ async def isolated_client(tmp_path, monkeypatch):
     monkeypatch.setattr(db, "SessionLocal", TestSession)
 
     transport = httpx.ASGITransport(app=app)
-    async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
+    async with httpx.AsyncClient(transport=transport, base_url="http://test", headers=auth_headers) as c:
         yield c
 
 
@@ -215,3 +215,81 @@ async def test_reanalyze_preserves_manual_objects(client):
     names2 = [o["name"] for o in g.json()["objekte"]]
     assert names2.count("Sofa") == 1
     assert names2.count("EigenerSchrank") == 1
+
+
+# ── Drag eines KI-Objekts markiert es als manuell (Re-Analyse löscht es nicht) ─
+async def test_patch_ai_object_flips_source_to_manual(client):
+    from app.core import vision
+    def _fake_analyze(paths, cm, besch):
+        return {
+            "raum": {"breite_cm": 300.0, "tiefe_cm": 300.0},
+            "objekte": [{"name": "Sofa", "kategorie": "", "x": 0, "y": 0, "breite_cm": 100, "tiefe_cm": 100}],
+            "grundriss": {},
+        }
+    vision.analyze_room = _fake_analyze  # type: ignore
+
+    rid = await _mk_room(client, "DragPreserve")
+    files = {"file": ("a.jpg", io.BytesIO(b"fake"), "image/jpeg")}
+    await client.post(f"/api/rooms/{rid}/photos", files=files)
+    await client.post(f"/api/rooms/{rid}/update", json={"eich_referenz_cm": 90})
+    await client.post(f"/api/rooms/{rid}/analyze")
+
+    g = await client.get(f"/api/rooms/{rid}")
+    sofa_id = next(o["id"] for o in g.json()["objekte"] if o["name"] == "Sofa")
+
+    # Nutzer verschiebt das KI-Objekt per Drag
+    await client.patch(f"/api/rooms/{rid}/objects/{sofa_id}", json={"x": 50, "y": 50})
+
+    # Re-Analyse würde 'ai'-Objekte löschen — das verschobene Sofa bleibt erhalten
+    await client.post(f"/api/rooms/{rid}/analyze")
+    g = await client.get(f"/api/rooms/{rid}")
+    objs = g.json()["objekte"]
+    assert any(o["id"] == sofa_id and o["x"] == 50 and o["y"] == 50 for o in objs)
+
+
+async def test_patch_rotation_only_keeps_ai_source(client):
+    """Reine Rotation (ohne x/y) löst KEINEN source-Wechsel aus — Re-Analyse ersetzt weiter."""
+    from app.core import vision
+    def _fake_analyze(paths, cm, besch):
+        return {
+            "raum": {"breite_cm": 300.0, "tiefe_cm": 300.0},
+            "objekte": [{"name": "Sofa", "kategorie": "", "x": 0, "y": 0, "breite_cm": 100, "tiefe_cm": 100}],
+            "grundriss": {},
+        }
+    vision.analyze_room = _fake_analyze  # type: ignore
+
+    rid = await _mk_room(client, "RotOnly")
+    files = {"file": ("a.jpg", io.BytesIO(b"fake"), "image/jpeg")}
+    await client.post(f"/api/rooms/{rid}/photos", files=files)
+    await client.post(f"/api/rooms/{rid}/update", json={"eich_referenz_cm": 90})
+    await client.post(f"/api/rooms/{rid}/analyze")
+
+    g = await client.get(f"/api/rooms/{rid}")
+    sofa_id = next(o["id"] for o in g.json()["objekte"] if o["name"] == "Sofa")
+    await client.patch(f"/api/rooms/{rid}/objects/{sofa_id}", json={"rot_deg": 90})
+
+    await client.post(f"/api/rooms/{rid}/analyze")
+    g = await client.get(f"/api/rooms/{rid}")
+    objs = g.json()["objekte"]
+    # Objekt wurde durch die Re-Analyse ersetzt -> alte id existiert nicht mehr,
+    # aber ein neues 'Sofa' mit Standard-Rotation (0) ist da.
+    assert not any(o["id"] == sofa_id for o in objs)
+    assert any(o["name"] == "Sofa" for o in objs)
+
+
+# ── /uploads: nur Bilddateien ausgeliefert ─────────────────────────────
+async def test_uploads_serves_uploaded_image(client):
+    rid = await _mk_room(client, "UploadServe")
+    files = {"file": ("a.jpg", io.BytesIO(b"fakejpegbytes"), "image/jpeg")}
+    r = await client.post(f"/api/rooms/{rid}/photos", files=files)
+    url = r.json()["url"]
+    resp = await client.get(url)
+    assert resp.status_code == 200
+    assert resp.content == b"fakejpegbytes"
+
+
+async def test_uploads_rejects_disallowed_extension(client):
+    resp = await client.get("/uploads/../app/main.py")
+    assert resp.status_code == 404
+    resp = await client.get("/uploads/irgendwas.exe")
+    assert resp.status_code == 404

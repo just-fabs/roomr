@@ -4,12 +4,12 @@ import pytest
 
 
 @pytest.fixture
-async def client():
+async def client(auth_headers):
     from app.main import app
     from app.db import init_db
     init_db()
     transport = httpx.ASGITransport(app=app)
-    async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
+    async with httpx.AsyncClient(transport=transport, base_url="http://test", headers=auth_headers) as c:
         yield c
 
 

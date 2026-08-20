@@ -5,6 +5,7 @@ import os
 import secrets
 
 import jwt as pyjwt
+from fastapi import Header, HTTPException
 
 from app.settings import settings
 
@@ -42,3 +43,14 @@ def issue_access_token(user_id: int) -> str:
 
 def verify_token(token: str, expected_scope: str = "access") -> dict:
     return pyjwt.decode(token, _secret(), algorithms=[_ALGO], options={"require": ["exp"]})
+
+
+def require_auth(authorization: str | None = Header(default=None)) -> dict:
+    """FastAPI-Dependency: schützt Routen mit `Authorization: Bearer <jwt>`."""
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(401, "Nicht angemeldet — Bearer-Token fehlt")
+    token = authorization.removeprefix("Bearer ")
+    try:
+        return verify_token(token)
+    except pyjwt.PyJWTError:
+        raise HTTPException(401, "Ungültiges oder abgelaufenes Token")

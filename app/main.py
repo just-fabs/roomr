@@ -1,13 +1,33 @@
 """FastAPI-App-Fabrik für Roomr."""
 import json
+import os
 from contextlib import asynccontextmanager
 
 import httpx
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
+from fastapi.staticfiles import StaticFiles
 
-from app.routers import health, rooms
+from app.routers import auth, health, rooms
+from app.settings import settings
+
+
+class ImageOnlyStaticFiles(StaticFiles):
+    """Liefert unter /uploads nur Bilddateien aus (Whitelist), sonst 404.
+
+    Pfad-Traversal ist bereits durch StaticFiles selbst verhindert; das hier
+    filtert zusätzlich nach Dateityp, unabhängig davon, was beim Upload landete.
+    """
+    _ALLOWED_EXT = {".jpg", ".jpeg", ".png", ".webp"}
+
+    async def get_response(self, path, scope):
+        if os.path.splitext(path)[1].lower() not in self._ALLOWED_EXT:
+            return PlainTextResponse("Not Found", status_code=404)
+        return await super().get_response(path, scope)
+
+
+os.makedirs(settings.upload_dir, exist_ok=True)
 
 
 @asynccontextmanager
@@ -56,5 +76,8 @@ async def unhandled_error_handler(request: Request, exc: Exception):
     return JSONResponse(status_code=500, content={"error": {"code": "ERR_INTERNAL", "message": "Interner Fehler", "details": {}}})
 
 
+app.mount("/uploads", ImageOnlyStaticFiles(directory=settings.upload_dir, html=False), name="uploads")
+
 app.include_router(health.router)
+app.include_router(auth.router)
 app.include_router(rooms.router)

@@ -10,6 +10,9 @@ class Settings(BaseSettings):
 
     # Auth
     jwt_secret: str = ""  # aus .env; Produktionspflicht
+    admin_user: str = ""
+    admin_password_salt: str = ""
+    admin_password_hash: str = ""
 
     # Speicher
     upload_dir: str = "/home/fabs/roomr/data/uploads"
