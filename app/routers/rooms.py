@@ -4,8 +4,8 @@ import threading
 import uuid
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
-from pydantic import BaseModel
-from sqlalchemy.orm import Session
+from pydantic import BaseModel, ValidationError
+from sqlalchemy.orm import Session, selectinload
 
 from app import db
 from app.core import vision
@@ -67,6 +67,71 @@ class ObjectUpdate(BaseModel):
     rot_deg: float | None = None
 
 
+# ── Validierung der KI-Ausgabe ─────────────────────────────────────────
+# Die KI (DeepSeek) darf beliebigen Inhalt liefern. Damit ein kaputtes
+# Objekt nicht als roher 500 durchschlägt (KeyError/TypeError in o.get) bzw.
+# ein String {"x":"120"} in der Float-Spalte landet, normalisieren wir hier.
+class AiObject(BaseModel):
+    name: str = "Objekt"
+    kategorie: str = ""
+    x: float = 0
+    y: float = 0
+    breite_cm: float = 0
+    tiefe_cm: float = 0
+    hoehe_cm: float | None = None
+
+
+class AiLayoutItem(BaseModel):
+    name: str = ""
+    x: float = 0
+    y: float = 0
+    breite_cm: float = 0
+    tiefe_cm: float = 0
+    rot_deg: float = 0
+
+
+class AiNeuesMoebel(BaseModel):
+    name: str = ""
+    breite_cm: float = 0
+    tiefe_cm: float = 0
+    kauf_hinweis: str = ""
+
+
+class AiEval(BaseModel):
+    funktionalitaet: float = 0
+    aesthetik: float = 0
+    gesamt: float = 0
+
+
+def _ai_object_list(raw) -> list[dict]:
+    """Normalisiert die KI-Objektliste; wirft 502 bei strukturellem Unsinn."""
+    try:
+        return [AiObject(**o).model_dump() for o in raw]
+    except (TypeError, ValueError, ValidationError) as exc:
+        raise HTTPException(502, f"KI-Analyse lieferte ungültige Objekte: {exc}")
+
+
+def _ai_layout_list(raw) -> list[dict]:
+    try:
+        return [AiLayoutItem(**o).model_dump() for o in raw]
+    except (TypeError, ValueError, ValidationError) as exc:
+        raise HTTPException(502, f"KI-Vorschlag lieferte ungültiges Layout: {exc}")
+
+
+def _ai_neue_moebel(raw) -> list[dict]:
+    try:
+        return [AiNeuesMoebel(**o).model_dump() for o in raw]
+    except (TypeError, ValueError, ValidationError) as exc:
+        raise HTTPException(502, f"KI verschlug neue Möbel ungültig: {exc}")
+
+
+def _ai_eval(raw) -> dict:
+    try:
+        return AiEval(**raw).model_dump()
+    except (TypeError, ValueError, ValidationError) as exc:
+        raise HTTPException(502, f"KI-Bewertung lieferte ungültige Scores: {exc}")
+
+
 def _db():
     return Depends(db.get_db)
 
@@ -83,7 +148,7 @@ def create_room(body: RoomCreate, dbs: Session = _db()):
 
 @router.get("/rooms")
 def list_rooms(dbs: Session = _db()):
-    rooms = dbs.query(db.Room).all()
+    rooms = dbs.query(db.Room).options(selectinload(db.Room.layouts)).all()
     return [{"id": r.id, "name": r.name, "ziel": r.ziel, "layout_count": len(r.layouts)} for r in rooms]
 
 
@@ -268,9 +333,21 @@ async def upload_photo(room_id: int, richtung: str = "", file: UploadFile = File
     r = dbs.query(db.Room).get(room_id)
     if not r:
         raise HTTPException(404, "Raum nicht gefunden")
-    data = await file.read()
+    # Größenlimit VOR dem Einlesen erzwingen: starlette legt Content-Length als file.size offen,
+    # so wird ein Multi-GB-Body nicht erst komplett in den RAM geladen (DoS-Schutz).
+    if file.size is not None and file.size > MAX_UPLOAD_BYTES:
+        raise HTTPException(400, f"Datei zu groß (max {MAX_UPLOAD_BYTES // (1024 * 1024)} MB)")
+    # Trotzdem chunked lesen (Decompression-/Body-bombenfreundlich) und weiterhin beim
+    # Überschreiten abbrechen — file.size kann fehlen (chunked transfer) oder lügen.
+    data = bytearray()
+    while len(data) <= MAX_UPLOAD_BYTES:
+        chunk = await file.read(1024 * 1024)
+        if not chunk:
+            break
+        data.extend(chunk)
     if len(data) > MAX_UPLOAD_BYTES:
         raise HTTPException(400, f"Datei zu groß (max {MAX_UPLOAD_BYTES // (1024 * 1024)} MB)")
+    data = bytes(data)
     # Dateityp an den Bytes erkennen statt der (fälschbaren) Namensendung zu vertrauen (S4)
     ext = sniff_image_ext(data)
     if not ext:
@@ -316,7 +393,7 @@ def analyze(room_id: int, dbs: Session = _db()):
             if existing.source == "ai":
                 dbs.delete(existing)
 
-        for o in result.get("objekte", []):
+        for o in _ai_object_list(result.get("objekte", [])):
             obj = db.Object(
                 room_id=room_id, name=o.get("name", "Objekt"), kategorie=o.get("kategorie", ""),
                 x=o.get("x", 0), y=o.get("y", 0), breite_cm=o.get("breite_cm", 0),
@@ -324,8 +401,9 @@ def analyze(room_id: int, dbs: Session = _db()):
             )
             dbs.add(obj)
         dbs.commit()
+        # validierte (nicht rohe) KI-Objekte zurückgeben — konsistent mit Persistenz
         return {"ok": True, "raum": {"breite_cm": r.raum_breite_cm, "tiefe_cm": r.raum_tiefe_cm},
-                "objekte": result.get("objekte", []), "grundriss": result.get("grundriss", {})}
+                "objekte": _ai_object_list(result.get("objekte", [])), "grundriss": result.get("grundriss", {})}
 
 
 # ── Layout-Vorschlag + Bewertung ──────────────────────────────────────
@@ -343,13 +421,14 @@ def suggest(room_id: int, body: LayoutRequest, dbs: Session = _db()):
 
     objekte = [{"name": o.name, "x": o.x, "y": o.y, "breite_cm": o.breite_cm, "tiefe_cm": o.tiefe_cm, "rot_deg": o.rot_deg} for o in r.objects]
     result = vision.suggest_layout(bw, th, objekte, body.ziel or r.ziel)
-    layout = result.get("layout", [])
+    layout = _ai_layout_list(result.get("layout", []))
+    neue_moebel = _ai_neue_moebel(result.get("neue_moebel", []))
     layout_rec = db.Layout(room_id=room_id, name=f"KI-{len(r.layouts)+1}", ist_kI=True, objects_json=layout,
                            kommentar=result.get("begruendung", ""))
     dbs.add(layout_rec)
     dbs.commit()
     dbs.refresh(layout_rec)
-    return {"layout_id": layout_rec.id, "layout": layout, "neue_moebel": result.get("neue_moebel", []),
+    return {"layout_id": layout_rec.id, "layout": layout, "neue_moebel": neue_moebel,
             "begruendung": result.get("begruendung", "")}
 
 
@@ -369,15 +448,19 @@ def evaluate(layout_id: int, body: LayoutRequest, dbs: Session = _db()):
     if not l:
         raise HTTPException(404, "Layout nicht gefunden")
     r = dbs.query(db.Room).get(l.room_id)
+    if not r:
+        # Orphan-Layout (Raum gelöscht, aber Layout übrig — möglich, da FK-Enforcement früher fehlte)
+        raise HTTPException(404, "Raum des Layouts nicht gefunden")
     # Maße wie bei suggest herleiten, wenn nicht durch Analyse gesetzt -> nie "None x None" im Prompt
     bw = r.raum_breite_cm if r.raum_breite_cm else _derive_bw(r.objects)
     th = r.raum_tiefe_cm if r.raum_tiefe_cm else _derive_th(r.objects)
     if bw is None or th is None:
         raise HTTPException(400, "Raummaße unbekannt — erst analysieren oder Objekte mit Maßen anlegen")
     result = vision.evaluate_layout(bw, th, l.objects_json, body.ziel or r.ziel)
-    l.score_funktionalitaet = result.get("funktionalitaet")
-    l.score_aesthetik = result.get("aesthetik")
-    l.score_gesamt = result.get("gesamt")
+    ev = _ai_eval(result)
+    l.score_funktionalitaet = ev["funktionalitaet"]
+    l.score_aesthetik = ev["aesthetik"]
+    l.score_gesamt = ev["gesamt"]
     l.kommentar = result.get("kommentar", l.kommentar)
     dbs.commit()
-    return {"layout_id": layout_id, "bewertung": result}
+    return {"layout_id": layout_id, "bewertung": {**ev, "kommentar": l.kommentar, "tipps": result.get("tipps", [])}}

@@ -18,10 +18,8 @@ class Settings(BaseSettings):
     # Speicher
     upload_dir: str = "/home/fabs/roomr/data/uploads"
 
-    # Cloud-KI (Vision)
-    # z.B. OpenRouter oder direkter Provider. Key bleibt serverseitig.
-    openai_api_key: str = ""          # für GPT-4o-Vision
-    vision_model: str = "gpt-4o"
+    # Cloud-KI (DeepSeek, serverseitig). Key kommt aus ~/.hermes/.env (DEEPSEEK_API_KEY),
+    # NIE aus diesem App-Repo. model_ids liegen fest in app/core/vision.py.
 
     # Möbel-/Kauf-API (Phase 3)
     moebel_api_key: str = ""

@@ -20,6 +20,22 @@ engine = create_engine(f"sqlite:///{_abs}", connect_args={"check_same_thread": F
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
 
 
+# SQLite-Robustheit: FK-Enforcement + WAL + busy_timeout beim Verbinden.
+# Ohne foreign_keys=ON werden FK-Verletzungen still geschluckt (Orphan-Rows);
+# ohne WAL/busy_timeout kollidieren parallele Schreibe mit "database is locked"
+# (FastAPI-Sync-Endpoints laufen im Threadpool gleichzeitig auf dieselbe Datei).
+from sqlalchemy import event
+
+
+@event.listens_for(engine, "connect")
+def _sqlite_pragmas(dbapi_conn, _record):
+    cur = dbapi_conn.cursor()
+    cur.execute("PRAGMA foreign_keys=ON")
+    cur.execute("PRAGMA journal_mode=WAL")
+    cur.execute("PRAGMA busy_timeout=5000")
+    cur.close()
+
+
 class Room(Base):
     __tablename__ = "rooms"
     id = Column(Integer, primary_key=True)
