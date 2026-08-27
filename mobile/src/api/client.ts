@@ -98,9 +98,14 @@ export const moveObject = (roomId: number, objectId: number, x: number, y: numbe
   patchObject(roomId, objectId, { x, y });
 
 // Photos
-export const uploadPhoto = (roomId: number, uri: string, richtung = '') => {
+// Robust: wandelt die Asset-URI in einen Blob um, bevor er in das FormData geht.
+// Grund: expo-image-picker liefert bei Android Galerie-Mehrfachauswahl oft `content://`-URIs,
+// die `fetch`/FormData nicht direkt hochladen kann („0/6 hochgeladen, 6 fehlgeschlagen" —
+// der Request erreicht den Server nie). fetch(uri) -> Blob umgeht das.
+export const uploadPhoto = async (roomId: number, uri: string, richtung = '') => {
+  const blob = await (await fetch(uri)).blob();
   const form = new FormData();
-  form.append('file', { uri, name: `photo_${Date.now()}.jpg`, type: 'image/jpeg' } as unknown as Blob);
+  form.append('file', blob as unknown as Blob, `photo_${Date.now()}.jpg`);
   return api(`/api/rooms/${roomId}/photos?richtung=${encodeURIComponent(richtung)}`, { method: 'POST', body: form });
 };
 
