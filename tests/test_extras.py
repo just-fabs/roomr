@@ -397,6 +397,24 @@ async def test_upload_rejects_oversized_file(client):
     assert r.status_code == 400
 
 
+async def test_upload_accepts_heic(client):
+    """HEIC/HEIF (modernes Android-Kameraformat) wird akzeptiert statt 400 'Ungültiges Bildformat'."""
+    from app.core.uploads import sniff_image_ext
+    # syntaktisch gültiges HEIC-File-Format: size + 'ftyp' + 'heic'/'mif1'-Brand
+    heic = b"\x00\x00\x00\x18ftypheic\x00\x00\x00\x00heicmif1" + b"\x00" * 64
+    assert sniff_image_ext(heic) == ".heic"
+    # AVIF/primär mif1 -> .heif
+    avif = b"\x00\x00\x00\x18ftypmif1\x00\x00\x00\x00miaf" + b"\x00" * 64
+    assert sniff_image_ext(avif) == ".heif"
+
+    rid = await _mk_room(client, "UploadHeic")
+    files = {"file": ("photo.heic", io.BytesIO(heic), "image/heic")}
+    r = await client.post(f"/api/rooms/{rid}/photos", files=files)
+    assert r.status_code == 200
+    parsed = r.json()
+    assert parsed["url"].endswith(".heic")
+
+
 # ── F1: analyze() darf manuell gesetzte Maße nicht mit KI-Werten überschreiben ─
 async def test_analyze_does_not_overwrite_manual_maße_with_ai_values(client):
     from app.core import vision
