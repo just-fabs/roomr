@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session, selectinload
 from app import db
 from app.core import vision
 from app.core.auth import require_auth
-from app.core.uploads import MAX_UPLOAD_BYTES, sniff_image_ext
+from app.core.uploads import MAX_UPLOAD_BYTES, heic_to_jpeg, sniff_image_ext
 from app.settings import settings
 
 router = APIRouter(prefix="/api", tags=["room"], dependencies=[Depends(require_auth)])
@@ -352,6 +352,13 @@ async def upload_photo(room_id: int, richtung: str = "", file: UploadFile = File
     ext = sniff_image_ext(data)
     if not ext:
         raise HTTPException(400, "Ungültiges Bildformat — nur JPEG/PNG/WEBP erlaubt")
+    if ext in (".heic", ".heif"):
+        # Immer als JPEG ablegen: HEIC zeigt das mobile <Image> nicht an und die KI-Analyse liest es nicht.
+        try:
+            data = heic_to_jpeg(data)
+        except ValueError:
+            raise HTTPException(400, "HEIC-Bild konnte nicht konvertiert werden — bitte als JPEG/PNG erneut versuchen")
+        ext = ".jpg"
     os.makedirs(settings.upload_dir, exist_ok=True)
     fname = f"{room_id}_{uuid.uuid4().hex[:8]}{ext}"
     path = os.path.join(settings.upload_dir, fname)

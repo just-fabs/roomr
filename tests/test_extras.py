@@ -407,12 +407,39 @@ async def test_upload_accepts_heic(client):
     avif = b"\x00\x00\x00\x18ftypmif1\x00\x00\x00\x00miaf" + b"\x00" * 64
     assert sniff_image_ext(avif) == ".heif"
 
+    # Header stimmt, Bilddaten sind Müll -> klares 400 statt 500 aus dem Decoder
     rid = await _mk_room(client, "UploadHeic")
     files = {"file": ("photo.heic", io.BytesIO(heic), "image/heic")}
     r = await client.post(f"/api/rooms/{rid}/photos", files=files)
+    assert r.status_code == 400
+    assert "konvertiert" in r.json()["error"]["message"]
+
+
+def _real_heic(size=(64, 48)) -> bytes:
+    import pillow_heif
+    from PIL import Image
+    pillow_heif.register_heif_opener()
+    buf = io.BytesIO()
+    Image.new("RGB", size, (200, 30, 30)).save(buf, format="HEIF", quality=50)
+    return buf.getvalue()
+
+
+async def test_upload_converts_heic_to_jpeg(client):
+    """Echtes HEIC wird serverseitig zu JPEG konvertiert — sonst zeigt das mobile <Image> nichts an."""
+    from app.core.uploads import sniff_image_ext
+    heic = _real_heic()
+    assert sniff_image_ext(heic) == ".heic"
+
+    rid = await _mk_room(client, "UploadHeicKonvert")
+    files = {"file": ("photo.heic", io.BytesIO(heic), "image/heic")}
+    r = await client.post(f"/api/rooms/{rid}/photos", files=files)
     assert r.status_code == 200
-    parsed = r.json()
-    assert parsed["url"].endswith(".heic")
+    url = r.json()["url"]
+    assert url.endswith(".jpg")
+    # ausgeliefert wird echtes JPEG (SOI-Marker), keine HEIC-Bytes
+    served = await client.get(url)
+    assert served.status_code == 200
+    assert served.content.startswith(b"\xff\xd8")
 
 
 # ── F1: analyze() darf manuell gesetzte Maße nicht mit KI-Werten überschreiben ─

@@ -27,3 +27,23 @@ def sniff_image_ext(data: bytes) -> str | None:
     if _has_iso_bmff(data, b"mif1") or _has_iso_bmff(data, b"avif"):
         return ".heif"
     return None
+
+
+def heic_to_jpeg(data: bytes) -> bytes:
+    """HEIC/HEIF → JPEG. Nötig, weil weder <Image> im Client noch die KI-Analyse HEIC lesen.
+
+    Wirft ValueError, wenn das Bild nicht dekodierbar ist (Caller → 400 statt 500).
+    """
+    import io
+
+    import pillow_heif
+    from PIL import Image, ImageOps
+
+    pillow_heif.register_heif_opener()
+    try:
+        im = ImageOps.exif_transpose(Image.open(io.BytesIO(data)))  # Kamera-Orientierung einbrennen
+        out = io.BytesIO()
+        im.convert("RGB").save(out, format="JPEG", quality=90, optimize=True)  # JPEG kann kein Alpha
+        return out.getvalue()
+    except Exception as e:  # kaputte Datei oder Brand ohne Decoder-Support
+        raise ValueError(f"HEIC-Dekodierung fehlgeschlagen: {e}") from e
