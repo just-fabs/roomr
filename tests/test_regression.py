@@ -9,9 +9,11 @@ Deckt ab:
 Nutzt gemockte Vision (kein echter Cloud-Key), gleiches Muster wie test_flow.py.
 """
 import io
+import json
 
 import httpx
 import pytest
+from pydantic import ValidationError
 
 
 def _fake_analyze(image_paths, eich_cm, eich_besch):
@@ -159,3 +161,82 @@ async def test_list_rooms_layout_count(client):
     assert r.status_code == 200
     mine = [x for x in r.json() if x["id"] == rid][0]
     assert mine["layout_count"] >= 1
+
+
+# ── Fable-Audit-Fixes (Pre-APK-09 Bug-Hunt) ───────────────────────
+
+
+async def test_negative_object_dims_rejected(client):
+    """Negative Objektmaße -> 422 (S7-Filter), stapeln nicht mehr aufeinander."""
+    r = await client.post("/api/rooms", json={"name": "NegMaße"})
+    rid = r.json()["id"]
+    r = await client.post(f"/api/rooms/{rid}/objects", json={"name": "Regal", "breite_cm": -50, "tiefe_cm": 30})
+    assert r.status_code == 422
+
+
+def test_nan_rot_deg_rejected_by_pydantic():
+    """NaN/Infinity rot_deg: Pydantic `allow_inf_nan=False` (Fix #15) lehnt Non-Finite ab.
+
+    Ohne den Guard würde object in _clamp_to_room round(NaN) -> ValueError -> 500. Der Guard
+    stellt sicher, dass der 500-Pfad nie erreicht wird. (FastAPI-Roundtrip mit NaN crasht in
+    Starlettes nativen ValidationError-Handler selbst — Framework-Edge, nicht Roomr-Code. Die
+    App sendet nie NaN, da JSON.stringify(NaN)===null.)"""
+    from app.routers.rooms import ObjectUpdate
+    with pytest.raises(ValidationError):
+        ObjectUpdate(rot_deg=float("nan"))
+
+
+async def test_eich_referenz_can_be_cleared(client):
+    """Eich-Referenz explizit auf null löscbar (exclude_unset) statt ignoriert zu bleiben."""
+    rid = await _make_ready_room(client)
+    g = await client.get(f"/api/rooms/{rid}")
+    assert g.json()["eich_referenz_cm"] == 90.0
+    r = await client.post(f"/api/rooms/{rid}/update", json={"eich_referenz_cm": None})
+    assert r.status_code == 200
+    g = await client.get(f"/api/rooms/{rid}")
+    assert g.json()["eich_referenz_cm"] is None
+
+
+async def test_call_empty_content_raises(monkeypatch):
+    """KI liefert content=null (reines Reasoning) -> JSONDecodeError (-> Handler macht 502), kein TypeError/500."""
+    from app.core import vision
+    def _fake_post(*a, **k):
+        class _R:
+            def raise_for_status(self):
+                pass
+            def json(self):
+                return {"choices": [{"message": {"content": None}}]}
+        return _R()
+    monkeypatch.setattr(vision.httpx, "post", _fake_post)
+    with pytest.raises(json.JSONDecodeError):
+        vision._call([{"role": "user", "content": "x"}], vision._TEXT_MODEL)
+
+
+async def test_call_top_level_array_raises(monkeypatch):
+    """KI liefert JSON-Array (nicht dict) -> JSONDecodeError statt AttributeError/500."""
+    from app.core import vision
+    def _fake_post(*a, **k):
+        class _R:
+            def raise_for_status(self):
+                pass
+            def json(self):
+                return {"choices": [{"message": {"content": '[]'}}]}
+        return _R()
+    monkeypatch.setattr(vision.httpx, "post", _fake_post)
+    with pytest.raises(json.JSONDecodeError):
+        vision._call([{"role": "user", "content": "x"}], vision._TEXT_MODEL)
+
+
+async def test_call_missing_choices_raises(monkeypatch):
+    """200er-Fehlerbody ohne choices -> JSONDecodeError (502), nicht KeyError/500."""
+    from app.core import vision
+    def _fake_post(*a, **k):
+        class _R:
+            def raise_for_status(self):
+                pass
+            def json(self):
+                return {"error": {"message": "overloaded"}}
+        return _R()
+    monkeypatch.setattr(vision.httpx, "post", _fake_post)
+    with pytest.raises(json.JSONDecodeError):
+        vision._call([{"role": "user", "content": "x"}], vision._TEXT_MODEL)

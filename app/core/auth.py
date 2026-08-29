@@ -48,7 +48,12 @@ def issue_access_token(user_id: int) -> str:
 
 
 def verify_token(token: str, expected_scope: str = "access") -> dict:
-    return pyjwt.decode(token, _secret(), algorithms=[_ALGO], options={"require": ["exp"]})
+    payload = pyjwt.decode(token, _secret(), algorithms=[_ALGO], options={"require": ["exp"]})
+    # Scope-Prüfung wirklich durchsetzen (nicht nur signieren): ein Token mit anderem
+    # Scope-Claim (z.B. künftig ein Refresh-Token) darf hier nicht als "access" passieren.
+    if payload.get("scope") != expected_scope:
+        raise pyjwt.InvalidTokenError(f"Unerwarteter Token-Scope: {payload.get('scope')!r}")
+    return payload
 
 
 def require_auth(authorization: str | None = Header(default=None)) -> dict:

@@ -56,9 +56,26 @@ def _call(messages: list, model: str, temperature: float = 0.2) -> dict:
     headers = {"Authorization": f"Bearer {_load_key()}"}
     r = httpx.post(_DEEPSEEK_URL, json=payload, headers=headers, timeout=180)
     r.raise_for_status()
-    c = r.json()["choices"][0]["message"]
-    content = c.get("content") or c.get("reasoning_content")
-    return json.loads(content)
+    # Defensiv: 200-Fehlerbody, leere `choices`, fehlendes `message` oder `content: null`
+    # (bei reinen Reasoning-Antworten real) dürfen kein TypeError/AttributeError -> 500 werden,
+    # sondern ein klares 502 (ERR_VISION_RESPONSE). Auch Nicht-dict-Antworten (`[]`, `"text"`)
+    # hier einmalig abfangen, damit die 502-Normalisierung in den Aufrufern greift.
+    message = None
+    try:
+        choices = r.json().get("choices") or []
+        message = choices[0].get("message") if choices else None
+    except (IndexError, KeyError, TypeError, ValueError, json.JSONDecodeError):
+        message = None
+    if not isinstance(message, dict):
+        raise json.JSONDecodeError("KI-Antwort ohne gültiges choices/message", "", 0)
+    content = (message.get("content") or message.get("reasoning_content") or "").strip()
+    if not content:
+        raise json.JSONDecodeError("KI-Antwort ohne Inhalt (content/reasoning_content leer)", "", 0)
+    data = json.loads(content)
+    if not isinstance(data, dict):
+        # z.B. JSON-Array als Top-Level -> in _ai_object_list/.get wäre das ein AttributeError(500)
+        raise json.JSONDecodeError("KI-Antwort ist kein JSON-Objekt", "", 0)
+    return data
 
 
 def analyze_room(image_paths: list[str], eich_referenz_cm: float, eich_beschreibung: str) -> dict:

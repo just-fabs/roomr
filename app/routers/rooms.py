@@ -4,7 +4,7 @@ import threading
 import uuid
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy.orm import Session, selectinload
 
 from app import db
@@ -56,15 +56,15 @@ class LayoutRequest(BaseModel):
 class ObjectCreate(BaseModel):
     name: str
     kategorie: str = ""
-    breite_cm: float = 0
-    tiefe_cm: float = 0
+    breite_cm: float = Field(gt=0)
+    tiefe_cm: float = Field(gt=0)
     hoehe_cm: float | None = None
 
 
 class ObjectUpdate(BaseModel):
     x: float | None = None
     y: float | None = None
-    rot_deg: float | None = None
+    rot_deg: float | None = Field(default=None, allow_inf_nan=False)
 
 
 # ── Validierung der KI-Ausgabe ─────────────────────────────────────────
@@ -178,7 +178,10 @@ def update_room(room_id: int, body: RoomUpdate, dbs: Session = _db()):
     r = dbs.query(db.Room).get(room_id)
     if not r:
         raise HTTPException(404, "Raum nicht gefunden")
-    fields = body.dict(exclude_none=True)
+    # exclude_unset (statt exclude_none): ein explizit gesen detet null darf ein optionales
+    # Feld löschen (z.B. Eich-Referenz leeren per "Eigene Länge"), sonst wird null ignoriert
+    # und der Wert kommt beim nächsten load() „zurück".
+    fields = body.dict(exclude_unset=True)
     if "raum_breite_cm" in fields or "raum_tiefe_cm" in fields:
         # Nutzer hat Maße explizit gesetzt -> analyze() darf sie nicht mehr überschreiben (F1)
         r.raum_maße_manuell = True
@@ -458,10 +461,12 @@ def evaluate(layout_id: int, body: LayoutRequest, dbs: Session = _db()):
     if not r:
         # Orphan-Layout (Raum gelöscht, aber Layout übrig — möglich, da FK-Enforcement früher fehlte)
         raise HTTPException(404, "Raum des Layouts nicht gefunden")
-    # Maße wie bei suggest herleiten, wenn nicht durch Analyse gesetzt -> nie "None x None" im Prompt
-    bw = r.raum_breite_cm if r.raum_breite_cm else _derive_bw(r.objects)
-    th = r.raum_tiefe_cm if r.raum_tiefe_cm else _derive_th(r.objects)
-    if bw is None or th is None:
+    # Maße wie bei suggest herleiten, wenn nicht durch Analyse gesetzt -> nie "None x None" im Prompt.
+    # Falsy-Prüfung (nicht `is None`): _derive_bw/-th können 0.0 liefern (alle Objekte bei 0), dann
+    # würde ein "0x0 cm"-Prompt erzeugt und die KI erfindet Scores.
+    bw = r.raum_breite_cm or _derive_bw(r.objects)
+    th = r.raum_tiefe_cm or _derive_th(r.objects)
+    if not bw or not th:
         raise HTTPException(400, "Raummaße unbekannt — erst analysieren oder Objekte mit Maßen anlegen")
     result = vision.evaluate_layout(bw, th, l.objects_json, body.ziel or r.ziel)
     ev = _ai_eval(result)

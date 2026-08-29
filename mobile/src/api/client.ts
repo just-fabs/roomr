@@ -30,7 +30,12 @@ async function login(): Promise<string> {
 
 async function getToken(): Promise<string> {
   if (!tokenPromise) {
-    tokenPromise = AsyncStorage.getItem(TOKEN_KEY).then((t) => t ?? login());
+    tokenPromise = AsyncStorage.getItem(TOKEN_KEY)
+      .then((t) => t ?? login())
+      // Vergiftetes Promise verhindern: schlägt login() fehl (Backend startet gerade,
+      // Tailnet kurz weg), darf dieser Fehler nicht dauerhaft im Modul-Scope bleiben,
+      // sonst scheitert JEDE spätere Aktion bis zum App-Neustart. -> auf null zurücksetzen.
+      .catch((e) => { tokenPromise = null; throw e; });
   }
   return tokenPromise;
 }

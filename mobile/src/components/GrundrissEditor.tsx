@@ -21,7 +21,8 @@ interface Props {
   objekte: GrundrissObject[];
   /** KI-Vorschlags-Layout (layout[] aus suggestLayout). Stellt 'Vorschlag'-Segmentschalter bereit. */
   vorschlag?: GrundrissObject[];
-  onMove?: (id: number | string, x_cm: number, y_cm: number) => void | Promise<void>;
+  /** Rückgabe (optional): die vom Backend geclampte Position in cm — als Wahrheit fürs Rendering. */
+  onMove?: (id: number | string, x_cm: number, y_cm: number) => void | Promise<{ x: number; y: number } | void>;
   /** Rotation persistiert (per patchObject/rot_deg). Nur echte Backend-IDs. */
   onRotate?: (id: number | string, rot_deg: number) => void | Promise<void>;
   editable?: boolean;
@@ -93,6 +94,14 @@ export default function GrundrissEditor({ breite_cm, tiefe_cm, objekte, vorschla
     });
     setSelected(null);
   }, [mode]);
+
+  // lastAction-Objekt (referenzierte ID) gelöscht? -> Undo-Aktion verwerfen, sonst
+  // bliebe ein Zombie-Undo im Toolbar, der auf eine tote ID PATCHt (404 -> roter Toast).
+  useEffect(() => {
+    if (!lastAction) return;
+    const ids = new Set(aktuell.map((o) => String(o.id)));
+    if (!ids.has(String(lastAction.id))) setLastAction(null);
+  }, [objekte, mode, lastAction]);
 
   // Neuer KI-Vorschlag: alte Vorschlag-Overrides verwerfen (schweben sonst über neuen
   // Raummaßen) + automatisch in die Vorschlag-Ansicht wechseln.
@@ -197,13 +206,21 @@ export default function GrundrissEditor({ breite_cm, tiefe_cm, objekte, vorschla
         setPosOverride((p) => ({ ...p, [key]: c }));
         const beforePx = beforeRef.current[key] ?? origin;
         try {
-          await onMove?.(o.id, c.x / pxPerCm, c.y / pxPerCm);
+          const saved = await onMove?.(o.id, c.x / pxPerCm, c.y / pxPerCm);
+          // Backend-Wahrheit übernehmen (geclampt): die Serverantwort ist master fürs
+          // Rendering, sonst maskiert die lokale Position dauerhaft den Serverstand und
+          // eine geclampte Rand-Position weicht von der Anzeige ab.
+          let renderPx = c;
+          if (saved && typeof saved.x === 'number' && typeof saved.y === 'number') {
+            renderPx = { x: saved.x * pxPerCm, y: saved.y * pxPerCm };
+          }
+          setPosOverride((p) => ({ ...p, [key]: renderPx }));
           // Nur eine tatsächliche Verschiebung als undo-bar merken (kein No-Op-Drag).
           if (beforePx.x !== c.x || beforePx.y !== c.y) {
             setLastAction({
               kind: 'move', id: o.id, key,
               beforePx, beforeCm: { x: beforePx.x / pxPerCm, y: beforePx.y / pxPerCm },
-              afterPx: c,
+              afterPx: renderPx,
             });
           }
         } catch {

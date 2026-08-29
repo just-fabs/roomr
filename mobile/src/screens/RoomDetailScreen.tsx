@@ -21,6 +21,12 @@ const EICH_PRESETS: { label: string; cm: number | null; beschreibung: string }[]
 // #1 Wizard-Schritte
 const STEP_NAMES = ['Fotos', 'Eich/Maße', 'Digitalisieren', 'Objekt bearbeiten', 'Optimieren', 'Bewerten'];
 
+// Deutsches Numeric-Keypad liefert „," als Dezimaltrenner („8,5"). Ohne Ersatz wird
+// parseFloat("8,5") zu 8 — still falsche Maße. Für alle cm-Eingaben zentral behandeln.
+function parseCm(s: string): number {
+  return parseFloat(String(s).replace(',', '.'));
+}
+
 export default function RoomDetailScreen({ route }: RoomDetailNavProps) {
   const { roomId } = route.params;
   const [room, setRoom] = useState<RoomDTO | null>(null);
@@ -95,7 +101,11 @@ export default function RoomDetailScreen({ route }: RoomDetailNavProps) {
   const load = useCallback(async () => {
     try {
       const r = await getRoom(roomId);
-      getAuthToken().then(setImgToken); // Token bei jedem Load frisch holen, sonst 401 nach Ablauf
+      getAuthToken().then(setImgToken).catch(() => {
+        // Token-Holen fehlgeschlagen -> imgToken bleibt null, photoUrl hängt kein ?token=
+        // an, alle <Image> bekämen 401 = weiße Kästchen. Klar melden statt stumm scheitern.
+        if (r.photos.length > 0) setMessage('Fotos konnten nicht geladen werden — Verbindung prüfen', true);
+      }); // Token bei jedem Load frisch holen, sonst 401 nach Ablauf
       setRoom(r);
       setEich(r.eich_referenz_cm ? String(r.eich_referenz_cm) : '');
       setEichBesch(r.eich_referenz_beschreibung || '');
@@ -148,7 +158,7 @@ export default function RoomDetailScreen({ route }: RoomDetailNavProps) {
 
   async function saveEich() {
     try {
-      await updateRoom(roomId, { eich_referenz_cm: parseFloat(eich) || null, eich_referenz_beschreibung: eichBesch });
+      await updateRoom(roomId, { eich_referenz_cm: parseCm(eich) || null, eich_referenz_beschreibung: eichBesch });
       await updateRoom(roomId, { ziel });
       setMessage('Eich-Referenz + Ziel gespeichert');
     } catch (e) { setMessage((e as Error).message, true); }
@@ -156,8 +166,8 @@ export default function RoomDetailScreen({ route }: RoomDetailNavProps) {
 
   // #3 Raum-Maße manuell speichern (Sackgassen-Ausweg: kein KI-Maßstab nötig)
   async function saveMaße() {
-    const b = parseFloat(String(raumB).replace(',', '.'));
-    const t = parseFloat(String(raumT).replace(',', '.'));
+    const b = parseCm(raumB);
+    const t = parseCm(raumT);
     if (!b || !t || b <= 0 || t <= 0) return setMessage('Gültige Breite und Tiefe in cm angeben', true);
     try {
       await updateRoom(roomId, { raum_breite_cm: Math.round(b), raum_tiefe_cm: Math.round(t) });
@@ -168,7 +178,7 @@ export default function RoomDetailScreen({ route }: RoomDetailNavProps) {
   }
 
   async function saveObject() {
-    const b = parseFloat(objB), t = parseFloat(objT);
+    const b = parseCm(objB), t = parseCm(objT);
     if (!objName.trim() || !b || !t) return setMessage('Objekt-Name, Breite und Tiefe angeben', true);
     try {
       await addObject(roomId, { name: objName.trim(), breite_cm: b, tiefe_cm: t });
@@ -189,8 +199,12 @@ export default function RoomDetailScreen({ route }: RoomDetailNavProps) {
     setBusy(true); setMessage('KI digitalisiert…');
     try {
       await analyzeRoom(roomId);
-      // Alter KI-Vorschlag passt nicht mehr zu ggf. neuen Raummaßen -> verwerfen
+      // Alter KI-Vorschlag passt nicht mehr zu ggf. neuen Raummaßen -> verwerfen.
+      // Auch layoutId + bewertung zurücksetzen, sonst bleibt hatVorschlag/bewertet true:
+      // der Wizard überspringt Schritt 3, und „Layout bewerten" würde die ALTE layoutId
+      // gegen die neuen Raummaße evaluieren.
       setVorschlag(null); setBegruendung(''); setNeueMoebel([]);
+      setLayoutId(null); setBewertung(null);
       await load();
       setMessage('Digitalisierung fertig — Top-Down-Grundriss erstellt ✓');
     } catch (e) { setMessage((e as Error).message, true); } finally { setBusy(false); }
@@ -201,12 +215,17 @@ export default function RoomDetailScreen({ route }: RoomDetailNavProps) {
     try {
       const r = await suggestLayout(roomId, ziel);
       setLayoutId(r.layout_id);
-      // layout[]-Objekte als Vorschlag für den Vorher/Nachher-Schalter im Editor merken
+      // Neue Bewertung verwerfen: Scores gehörten zum vorherigen Layout.
+      setBewertung(null);
+      // layout[]-Objekte als Vorschlag für den Vorher/Nachher-Schalter im Editor merken.
+      // rot_deg (KI-dreht Objekte) wird mitgegeben, sonst zeigt der Editor eine unrotierte
+      // Position trotz bewertetem Layout.
       setVorschlag((r.layout || []).map((o, i) => ({
         id: `vorschlag-${i}`,
         name: o.name,
         x: o.x, y: o.y,
         breite_cm: o.breite_cm, tiefe_cm: o.tiefe_cm,
+        rot_deg: o.rot_deg ?? 0,
         is_neu_vorschlag: true,
       })));
       setBegruendung(r.begruendung || '');
@@ -226,10 +245,14 @@ export default function RoomDetailScreen({ route }: RoomDetailNavProps) {
 
   // Drag-Persistenz: nur echte Raum-Objekte (numerische IDs) per PATCH sichern.
   // KI-Vorschläge sind temporär und haben keine Backend-ID -> nicht persistieren.
-  async function onObjectMove(id: number | string, x_cm: number, y_cm: number) {
+  // Gibt die vom Backend geclampte Position (cm) zurück — der Editor nutzt sie als
+  // Wahrheit fürs Rendering, statt einer Client-Position, die den Serverstand dauerhaft
+  // maskiert (geclampte Rand-Position wiche von der Anzeige ab).
+  async function onObjectMove(id: number | string, x_cm: number, y_cm: number): Promise<{ x: number; y: number } | void> {
     if (typeof id !== 'number') return;
     try {
-      await moveObject(roomId, id, Math.round(x_cm), Math.round(y_cm));
+      const saved = await moveObject(roomId, id, Math.round(x_cm), Math.round(y_cm)) as { x: number; y: number } | undefined;
+      return saved;
     } catch (e) {
       setMessage(`Position konnte nicht gespeichert werden: ${(e as Error).message}`, true);
       throw e; // Editor fängt das ab und schnappt die Position zurück
