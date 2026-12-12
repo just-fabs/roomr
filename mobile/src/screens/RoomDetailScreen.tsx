@@ -27,6 +27,12 @@ function parseCm(s: string): number {
   return parseFloat(String(s).replace(',', '.'));
 }
 
+// Server (B-04/B-06/B-07): Maße in cm müssen endlich sein, > 0 und ≤ 10000, sonst 422.
+// Zu große/negative Eingaben gar nicht erst senden (bestehende Fehlermeldung zeigen).
+export function validCm(n: number): boolean {
+  return Number.isFinite(n) && n > 0 && n <= 10000;
+}
+
 export default function RoomDetailScreen({ route }: RoomDetailNavProps) {
   const { roomId } = route.params;
   const [room, setRoom] = useState<RoomDTO | null>(null);
@@ -157,8 +163,10 @@ export default function RoomDetailScreen({ route }: RoomDetailNavProps) {
   }
 
   async function saveEich() {
+    const eichCm = parseCm(eich);
+    if (eich.trim() && !validCm(eichCm)) return setMessage('Gültige Länge in cm angeben', true);
     try {
-      await updateRoom(roomId, { eich_referenz_cm: parseCm(eich) || null, eich_referenz_beschreibung: eichBesch });
+      await updateRoom(roomId, { eich_referenz_cm: eich.trim() ? eichCm : null, eich_referenz_beschreibung: eichBesch });
       await updateRoom(roomId, { ziel });
       setMessage('Eich-Referenz + Ziel gespeichert');
     } catch (e) { setMessage((e as Error).message, true); }
@@ -166,11 +174,12 @@ export default function RoomDetailScreen({ route }: RoomDetailNavProps) {
 
   // #3 Raum-Maße manuell speichern (Sackgassen-Ausweg: kein KI-Maßstab nötig)
   async function saveMaße() {
-    const b = parseCm(raumB);
-    const t = parseCm(raumT);
-    if (!b || !t || b <= 0 || t <= 0) return setMessage('Gültige Breite und Tiefe in cm angeben', true);
+    // B-17: erst runden, dann prüfen — geprüft wird der Wert, der gesendet wird (0,4 -> 0 ist ungültig).
+    const b = Math.round(parseCm(raumB));
+    const t = Math.round(parseCm(raumT));
+    if (!validCm(b) || !validCm(t)) return setMessage('Gültige Breite und Tiefe in cm angeben', true);
     try {
-      await updateRoom(roomId, { raum_breite_cm: Math.round(b), raum_tiefe_cm: Math.round(t) });
+      await updateRoom(roomId, { raum_breite_cm: b, raum_tiefe_cm: t });
       setMaßeEdit(false);
       await load();
       setMessage('Raum-Maße gespeichert ✓');
@@ -179,7 +188,7 @@ export default function RoomDetailScreen({ route }: RoomDetailNavProps) {
 
   async function saveObject() {
     const b = parseCm(objB), t = parseCm(objT);
-    if (!objName.trim() || !b || !t) return setMessage('Objekt-Name, Breite und Tiefe angeben', true);
+    if (!objName.trim() || !validCm(b) || !validCm(t)) return setMessage('Objekt-Name, Breite und Tiefe angeben', true);
     try {
       await addObject(roomId, { name: objName.trim(), breite_cm: b, tiefe_cm: t });
       setObjName(''); setObjB(''); setObjT('');
@@ -260,13 +269,16 @@ export default function RoomDetailScreen({ route }: RoomDetailNavProps) {
   }
 
   // Rotations-Persistenz: gleiche Guard-Logik wie onObjectMove (nur echte Backend-IDs).
-  async function onObjectRotate(id: number | string, rot_deg: number) {
+  // Gibt die vom Backend geclampte Lage {x, y, rot_deg} zurück (E9), der Editor übernimmt sie.
+  // `pos` (cm) nur beim Undo: Winkel und Position gehen gemeinsam zurück.
+  async function onObjectRotate(id: number | string, rot_deg: number, pos?: { x: number; y: number }): Promise<{ x: number; y: number; rot_deg: number } | void> {
     if (typeof id !== 'number') return;
     try {
-      await patchObject(roomId, id, { rot_deg });
+      const patch = pos ? { x: pos.x, y: pos.y, rot_deg } : { rot_deg };
+      return await patchObject(roomId, id, patch) as { x: number; y: number; rot_deg: number } | undefined;
     } catch (e) {
       setMessage(`Rotation konnte nicht gespeichert werden: ${(e as Error).message}`, true);
-      throw e; // Editor fängt das ab und rollt die Rotation zurück
+      throw e; // Editor fängt das ab und rollt Rotation und Position zurück
     }
   }
 
@@ -377,9 +389,9 @@ export default function RoomDetailScreen({ route }: RoomDetailNavProps) {
                 ))}
               </View>
               <TextInput style={styles.input} value={eich} onChangeText={setEich} placeholder="Länge in cm (z.B. 90)" keyboardType="numeric" placeholderTextColor={colors.textMuted} />
-              <TextInput style={styles.input} value={eichBesch} onChangeText={setEichBesch} placeholder="worauf? z.B. Türbreite" placeholderTextColor={colors.textMuted} />
+              <TextInput style={styles.input} value={eichBesch} onChangeText={setEichBesch} maxLength={200} placeholder="worauf? z.B. Türbreite" placeholderTextColor={colors.textMuted} />
               <Text style={[styles.cardTitle2, { marginTop: spacing.md }]}>Raum-Ziel</Text>
-              <TextInput style={styles.input} value={ziel} onChangeText={setZiel} placeholder="z.B. max Stauraum / Home-Office" placeholderTextColor={colors.textMuted} />
+              <TextInput style={styles.input} value={ziel} onChangeText={setZiel} maxLength={2000} placeholder="z.B. max Stauraum / Home-Office" placeholderTextColor={colors.textMuted} />
               <TouchableOpacity style={[styles.btn, styles.btnSecondary]} onPress={saveEich}>
                 <Text style={styles.btnText}>💾 Speichern</Text>
               </TouchableOpacity>
@@ -409,7 +421,7 @@ export default function RoomDetailScreen({ route }: RoomDetailNavProps) {
             <View style={styles.card}>
               <Text style={styles.cardTitle2}>Objekte (mit Maßen)</Text>
               <Text style={styles.caption}>Hilf der KI mit exakten Objekt-Maßen (cm).</Text>
-              <TextInput style={styles.input} value={objName} onChangeText={setObjName} placeholder="Objekt-Name (z.B. Sofa)" placeholderTextColor={colors.textMuted} />
+              <TextInput style={styles.input} value={objName} onChangeText={setObjName} maxLength={100} placeholder="Objekt-Name (z.B. Sofa)" placeholderTextColor={colors.textMuted} />
               <View style={styles.row2}>
                 <TextInput style={[styles.input, { flex: 1, marginRight: spacing.xs }]} value={objB} onChangeText={setObjB} placeholder="Breite cm" keyboardType="numeric" placeholderTextColor={colors.textMuted} />
                 <TextInput style={[styles.input, { flex: 1, marginLeft: spacing.xs }]} value={objT} onChangeText={setObjT} placeholder="Tiefe cm" keyboardType="numeric" placeholderTextColor={colors.textMuted} />

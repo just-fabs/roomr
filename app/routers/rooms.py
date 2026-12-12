@@ -1,10 +1,13 @@
 """Room-Router: Räume anlegen, Fotos hochladen, analysieren, Grundriss, Layout, Bewertung."""
+import math
 import os
 import threading
 import uuid
 
+from typing import Annotated
+
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 from sqlalchemy.orm import Session, selectinload
 
 from app import db
@@ -29,42 +32,86 @@ def _room_lock(room_id: int) -> threading.Lock:
         return _room_locks.setdefault(room_id, threading.Lock())
 
 
+# Räume, für die gerade eine KI-Analyse läuft. Der Raum-Lock wird NICHT über den KI-Aufruf
+# gehalten (B-08); stattdessen verhindert diese Markierung eine zweite parallele Analyse.
+_analyzing: set[int] = set()
+
+
+def _analyse_beginnen(room_id: int) -> None:
+    with _room_locks_mutex:
+        if room_id in _analyzing:
+            raise HTTPException(409, "Analyse läuft bereits")
+        _analyzing.add(room_id)
+
+
+def _analyse_beenden(room_id: int) -> None:
+    with _room_locks_mutex:
+        _analyzing.discard(room_id)
+
+
 # ── Schemas ────────────────────────────────────────────────────────────
+_STRICT = ConfigDict(allow_inf_nan=False)
+
+
+def _utf8_pruefen(v: str) -> str:
+    """Lehnt Zeichenketten mit einzelnen Surrogaten ab (nicht als UTF-8 speicherbar, RV-K-04)."""
+    try:
+        v.encode("utf-8")
+    except UnicodeEncodeError:
+        raise ValueError("Text enthält ungültige Unicode-Zeichen")
+    return v
+
+
+_Utf8 = AfterValidator(_utf8_pruefen)
+_Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100), _Utf8]
+_Ziel = Annotated[str, StringConstraints(max_length=2000), _Utf8]
+_Kategorie = Annotated[str, StringConstraints(max_length=100), _Utf8]
+_EichBeschreibung = Annotated[str, StringConstraints(max_length=200), _Utf8]
+# Maße in cm: größer 0, höchstens 100 m
+_Cm = Annotated[float, Field(gt=0, le=10000, allow_inf_nan=False)]
+
+
 class RoomCreate(BaseModel):
-    name: str
-    ziel: str = ""
+    model_config = _STRICT
+    name: _Name
+    ziel: _Ziel = ""
 
 
 class EichReferenz(BaseModel):
-    cm: float
-    beschreibung: str
+    model_config = _STRICT
+    cm: _Cm
+    beschreibung: _EichBeschreibung
 
 
 class RoomUpdate(BaseModel):
-    name: str | None = None
-    ziel: str | None = None
-    eich_referenz_cm: float | None = None
-    eich_referenz_beschreibung: str | None = None
-    raum_breite_cm: float | None = None
-    raum_tiefe_cm: float | None = None
+    model_config = _STRICT
+    name: _Name | None = None
+    ziel: _Ziel | None = None
+    eich_referenz_cm: _Cm | None = None
+    eich_referenz_beschreibung: _EichBeschreibung | None = None
+    raum_breite_cm: _Cm | None = None
+    raum_tiefe_cm: _Cm | None = None
 
 
 class LayoutRequest(BaseModel):
-    ziel: str
+    model_config = _STRICT
+    ziel: _Ziel
 
 
 class ObjectCreate(BaseModel):
-    name: str
-    kategorie: str = ""
-    breite_cm: float = Field(gt=0)
-    tiefe_cm: float = Field(gt=0)
-    hoehe_cm: float | None = None
+    model_config = _STRICT
+    name: _Name
+    kategorie: _Kategorie = ""
+    breite_cm: _Cm
+    tiefe_cm: _Cm
+    hoehe_cm: _Cm | None = None
 
 
 class ObjectUpdate(BaseModel):
+    model_config = _STRICT
     x: float | None = None
     y: float | None = None
-    rot_deg: float | None = Field(default=None, allow_inf_nan=False)
+    rot_deg: float | None = None
 
 
 # ── Validierung der KI-Ausgabe ─────────────────────────────────────────
@@ -72,6 +119,7 @@ class ObjectUpdate(BaseModel):
 # Objekt nicht als roher 500 durchschlägt (KeyError/TypeError in o.get) bzw.
 # ein String {"x":"120"} in der Float-Spalte landet, normalisieren wir hier.
 class AiObject(BaseModel):
+    model_config = _STRICT
     name: str = "Objekt"
     kategorie: str = ""
     x: float = 0
@@ -82,6 +130,7 @@ class AiObject(BaseModel):
 
 
 class AiLayoutItem(BaseModel):
+    model_config = _STRICT
     name: str = ""
     x: float = 0
     y: float = 0
@@ -91,6 +140,7 @@ class AiLayoutItem(BaseModel):
 
 
 class AiNeuesMoebel(BaseModel):
+    model_config = _STRICT
     name: str = ""
     breite_cm: float = 0
     tiefe_cm: float = 0
@@ -98,9 +148,24 @@ class AiNeuesMoebel(BaseModel):
 
 
 class AiEval(BaseModel):
+    model_config = _STRICT
     funktionalitaet: float = 0
     aesthetik: float = 0
     gesamt: float = 0
+
+
+class AiRaum(BaseModel):
+    model_config = _STRICT
+    breite_cm: _Cm | None = None
+    tiefe_cm: _Cm | None = None
+
+
+def _ai_raum(raw) -> dict:
+    """Raummaße der KI: endlich, > 0, höchstens 10000; sonst 502 (vor jedem Schreiben)."""
+    try:
+        return AiRaum(**(raw or {})).model_dump()
+    except (TypeError, ValueError, ValidationError) as exc:
+        raise HTTPException(502, f"KI-Analyse lieferte ungültige Raummaße: {exc}")
 
 
 def _ai_object_list(raw) -> list[dict]:
@@ -154,7 +219,7 @@ def list_rooms(dbs: Session = _db()):
 
 @router.get("/rooms/{room_id}")
 def get_room(room_id: int, dbs: Session = _db()):
-    r = dbs.query(db.Room).get(room_id)
+    r = dbs.get(db.Room, room_id)
     if not r:
         raise HTTPException(404, "Raum nicht gefunden")
     return {
@@ -175,13 +240,13 @@ def get_room(room_id: int, dbs: Session = _db()):
 
 @router.post("/rooms/{room_id}/update")
 def update_room(room_id: int, body: RoomUpdate, dbs: Session = _db()):
-    r = dbs.query(db.Room).get(room_id)
+    r = dbs.get(db.Room, room_id)
     if not r:
         raise HTTPException(404, "Raum nicht gefunden")
     # exclude_unset (statt exclude_none): ein explizit gesen detet null darf ein optionales
     # Feld löschen (z.B. Eich-Referenz leeren per "Eigene Länge"), sonst wird null ignoriert
     # und der Wert kommt beim nächsten load() „zurück".
-    fields = body.dict(exclude_unset=True)
+    fields = body.model_dump(exclude_unset=True)
     if "raum_breite_cm" in fields or "raum_tiefe_cm" in fields:
         # Nutzer hat Maße explizit gesetzt -> analyze() darf sie nicht mehr überschreiben (F1)
         r.raum_maße_manuell = True
@@ -193,7 +258,7 @@ def update_room(room_id: int, body: RoomUpdate, dbs: Session = _db()):
 
 @router.delete("/rooms/{room_id}")
 def delete_room(room_id: int, dbs: Session = _db()):
-    r = dbs.query(db.Room).get(room_id)
+    r = dbs.get(db.Room, room_id)
     if not r:
         raise HTTPException(404, "Raum nicht gefunden")
     _delete_room_files(r)
@@ -226,7 +291,7 @@ def _delete_room_files(r: "db.Room") -> None:
 # ── Manuelle Objekte (damit Nutzer Objekte mit Maßen selbst angeben kann) ─
 @router.post("/rooms/{room_id}/objects")
 def create_object(room_id: int, body: ObjectCreate, dbs: Session = _db()):
-    r = dbs.query(db.Room).get(room_id)
+    r = dbs.get(db.Room, room_id)
     if not r:
         raise HTTPException(404, "Raum nicht gefunden")
     x, y = _first_free_position(
@@ -250,15 +315,18 @@ def update_object(room_id: int, object_id: int, body: ObjectUpdate, dbs: Session
         obj = dbs.query(db.Object).filter(db.Object.id == object_id, db.Object.room_id == room_id).first()
         if not obj:
             raise HTTPException(404, "Objekt nicht gefunden")
-        for k, v in body.dict(exclude_none=True).items():
+        for k, v in body.model_dump(exclude_none=True).items():
             setattr(obj, k, v)
-        if body.x is not None or body.y is not None:
+        if (body.x is not None or body.y is not None) and body.rot_deg is None:
             # Nutzer hat das KI-Objekt per Drag korrigiert -> als manuell überarbeitet
-            # markieren, damit die nächste Re-Analyse es nicht mehr löscht. Nur bei
-            # Positionsänderung, nicht bei reiner Rotation (kein manueller Aufwand).
+            # markieren, damit die nächste Re-Analyse es nicht mehr löscht. Nur bei reiner
+            # Positionsänderung (E15): ein PATCH mit rot_deg (Drehung oder Undo einer Drehung
+            # samt Position) stellt nur einen Stand wieder her und lässt source unverändert.
             if obj.source == "ai":
                 obj.source = "manual"
-            room = dbs.query(db.Room).get(room_id)
+        if body.x is not None or body.y is not None or body.rot_deg is not None:
+            # E9: auch eine reine Drehung wird geclampt (gedrehtes Objekt kann sonst überstehen)
+            room = dbs.get(db.Room, room_id)
             obj.x, obj.y = _clamp_to_room(obj.x, obj.y, obj.breite_cm, obj.tiefe_cm, room.raum_breite_cm, room.raum_tiefe_cm, obj.rot_deg)
         dbs.commit()
         dbs.refresh(obj)
@@ -266,19 +334,25 @@ def update_object(room_id: int, object_id: int, body: ObjectUpdate, dbs: Session
 
 
 def _clamp_to_room(x, y, w, h, room_w, room_h, rot_deg: float = 0.0):
-    """Hält ein Objekt innerhalb der Raumgrenzen (Defense-in-Depth zum Client-Clamp).
+    """Hält ein um seinen Mittelpunkt gedrehtes Objekt innerhalb der Raumgrenzen (E8).
 
-    Ohne bekannte Raummaße nur gegen negative Koordinaten sichern. Bei ~90°/270°
-    Rotation ist die Bounding-Box gedreht -> Breite/Tiefe tauschen (sanfter
-    Fallback, deckt nur rechtwinklige Drehungen ab).
+    x/y = linke obere Ecke des UNGEDREHTEN Rechtecks. Das Hüllrechteck des gedrehten
+    Objekts hat bw = |w cos| + |h sin|, bh = |w sin| + |h cos|; der Versatz zum
+    ungedrehten Rechteck ist ox = (bw-w)/2, oy = (bh-h)/2 (kann negativ sein, dann darf
+    x/y negativ werden). Passt das Hüllrechteck nicht in den Raum, gilt die untere Grenze.
+    Ohne bekannte Raummaße gilt nur die untere Grenze.
     """
-    if rot_deg and round(rot_deg) % 180 == 90:
-        w, h = h, w
-    max_x = max(0.0, room_w - w) if room_w else None
-    max_y = max(0.0, room_h - h) if room_h else None
-    cx = min(max_x, max(0.0, x)) if max_x is not None else max(0.0, x)
-    cy = min(max_y, max(0.0, y)) if max_y is not None else max(0.0, y)
-    return cx, cy
+    t = math.radians(rot_deg or 0.0)
+    c, s = abs(math.cos(t)), abs(math.sin(t))
+    ox = (w * c + h * s - w) / 2
+    oy = (w * s + h * c - h) / 2
+    cx = max(ox, x)
+    cy = max(oy, y)
+    if room_w:
+        cx = min(cx, max(ox, room_w - w - ox))
+    if room_h:
+        cy = min(cy, max(oy, room_h - h - oy))
+    return round(cx, 6), round(cy, 6)
 
 
 def _first_free_position(objects, w: float, h: float, room_w, room_h, gap: float = 20.0):
@@ -333,7 +407,7 @@ def delete_object(room_id: int, object_id: int, dbs: Session = _db()):
 # ── Fotos hochladen ───────────────────────────────────────────────────
 @router.post("/rooms/{room_id}/photos")
 async def upload_photo(room_id: int, richtung: str = "", file: UploadFile = File(...), dbs: Session = _db()):
-    r = dbs.query(db.Room).get(room_id)
+    r = dbs.get(db.Room, room_id)
     if not r:
         raise HTTPException(404, "Raum nicht gefunden")
     # Größenlimit VOR dem Einlesen erzwingen: starlette legt Content-Length als file.size offen,
@@ -376,50 +450,71 @@ async def upload_photo(room_id: int, richtung: str = "", file: UploadFile = File
 # ── Analyse (KI-Pipeline) ─────────────────────────────────────────────
 @router.post("/rooms/{room_id}/analyze")
 def analyze(room_id: int, dbs: Session = _db()):
-    with _room_lock(room_id):  # F2: race mit parallelem Drag-PATCH (source ai->manual) vermeiden
-        r = dbs.query(db.Room).get(room_id)
-        if not r or not r.photos:
-            raise HTTPException(400, "Raum ohne Fotos — erst hochladen")
-        hat_manuelle_maße = bool(r.raum_breite_cm and r.raum_tiefe_cm)
-        if not r.eich_referenz_cm and not hat_manuelle_maße:
-            raise HTTPException(400, "Eich-Referenz fehlt — erst setzen oder Raum-Maße manuell eingeben")
-        image_paths = [os.path.join(settings.upload_dir, os.path.basename(p.url)) for p in r.photos]
-        result = vision.analyze_room(image_paths, r.eich_referenz_cm or 0, r.eich_referenz_beschreibung)
+    # E10: drei Phasen. Der Raum-Lock wird nur kurz zum Lesen (1) und Schreiben (3) gehalten,
+    # nie über den KI-Aufruf (2) — sonst blockiert ein Drag-PATCH bis zu 180 s.
+    _analyse_beginnen(room_id)  # 409, wenn für diesen Raum schon eine Analyse läuft
+    try:
+        # Phase 1 (unter Lock): lesen, Vorbedingungen prüfen, Werte kopieren
+        with _room_lock(room_id):
+            r = dbs.get(db.Room, room_id)
+            if not r or not r.photos:
+                raise HTTPException(400, "Raum ohne Fotos — erst hochladen")
+            hat_manuelle_maße = bool(r.raum_breite_cm and r.raum_tiefe_cm)
+            if not r.eich_referenz_cm and not hat_manuelle_maße:
+                raise HTTPException(400, "Eich-Referenz fehlt — erst setzen oder Raum-Maße manuell eingeben")
+            image_paths = [os.path.join(settings.upload_dir, os.path.basename(p.url)) for p in r.photos]
+            eich_cm = r.eich_referenz_cm or 0
+            eich_besch = r.eich_referenz_beschreibung
+            angelegt = r.created_at  # E17: erkennt einen neuen Raum mit wiederverwendeter ID
+            dbs.rollback()  # laufende Lese-Transaktion beenden, Session-Stand verwerfen
 
-        # Raummaße nur von der KI übernehmen, wenn der Nutzer sie nicht selbst gesetzt hat (F1) —
-        # sonst würde eine Re-Analyse eine bewusste manuelle Korrektur wieder verwerfen.
-        if not r.raum_maße_manuell:
-            raum = result.get("raum") or {}
-            if raum.get("breite_cm"):
-                r.raum_breite_cm = raum.get("breite_cm")
-            if raum.get("tiefe_cm"):
-                r.raum_tiefe_cm = raum.get("tiefe_cm")
+        # Phase 2 (OHNE Lock): KI-Aufruf
+        result = vision.analyze_room(image_paths, eich_cm, eich_besch)
+        ai_objekte = _ai_object_list(result.get("objekte", []))  # 502 vor jedem Schreiben
+        ai_raum = _ai_raum(result.get("raum"))  # 502 vor jedem Schreiben (E14)
 
-        # Objekte speichern — KEINE Duplikate bei wiederholter Analyse.
-        # Re-Analyse ersetzt nur die zuvor KI-erkannten Objekte (source='ai'); manuell
-        # vom Nutzer angelegte Objekte (source='manual') bleiben erhalten, damit ein
-        # Re-Run keine Nutzereingaben mehr verwirft.
-        for existing in list(r.objects):
-            if existing.source == "ai":
-                dbs.delete(existing)
+        # Phase 3 (unter Lock): Raum und Objekte frisch lesen, Ergebnis anwenden
+        with _room_lock(room_id):
+            dbs.expire_all()
+            r = dbs.get(db.Room, room_id)
+            if not r or r.created_at != angelegt:
+                raise HTTPException(404, "Raum nicht gefunden")
 
-        for o in _ai_object_list(result.get("objekte", [])):
-            obj = db.Object(
-                room_id=room_id, name=o.get("name", "Objekt"), kategorie=o.get("kategorie", ""),
-                x=o.get("x", 0), y=o.get("y", 0), breite_cm=o.get("breite_cm", 0),
-                tiefe_cm=o.get("tiefe_cm", 0), hoehe_cm=o.get("hoehe_cm"), source="ai",
-            )
-            dbs.add(obj)
-        dbs.commit()
-        # validierte (nicht rohe) KI-Objekte zurückgeben — konsistent mit Persistenz
-        return {"ok": True, "raum": {"breite_cm": r.raum_breite_cm, "tiefe_cm": r.raum_tiefe_cm},
-                "objekte": _ai_object_list(result.get("objekte", [])), "grundriss": result.get("grundriss", {})}
+            # Raummaße nur von der KI übernehmen, wenn der Nutzer sie nicht selbst gesetzt hat (F1) —
+            # sonst würde eine Re-Analyse eine bewusste manuelle Korrektur wieder verwerfen.
+            if not r.raum_maße_manuell:
+                if ai_raum["breite_cm"]:
+                    r.raum_breite_cm = ai_raum["breite_cm"]
+                if ai_raum["tiefe_cm"]:
+                    r.raum_tiefe_cm = ai_raum["tiefe_cm"]
+
+            # Objekte speichern — KEINE Duplikate bei wiederholter Analyse.
+            # Re-Analyse ersetzt nur die zuvor KI-erkannten Objekte (source='ai'); manuell
+            # vom Nutzer angelegte oder während der Analyse verschobene Objekte
+            # (source='manual') bleiben erhalten.
+            for existing in list(r.objects):
+                if existing.source == "ai":
+                    dbs.delete(existing)
+
+            for o in ai_objekte:
+                obj = db.Object(
+                    room_id=room_id, name=o.get("name", "Objekt"), kategorie=o.get("kategorie", ""),
+                    x=o.get("x", 0), y=o.get("y", 0), breite_cm=o.get("breite_cm", 0),
+                    tiefe_cm=o.get("tiefe_cm", 0), hoehe_cm=o.get("hoehe_cm"), source="ai",
+                )
+                dbs.add(obj)
+            dbs.commit()
+            # validierte (nicht rohe) KI-Objekte zurückgeben — konsistent mit Persistenz
+            return {"ok": True, "raum": {"breite_cm": r.raum_breite_cm, "tiefe_cm": r.raum_tiefe_cm},
+                    "objekte": ai_objekte, "grundriss": result.get("grundriss", {})}
+    finally:
+        _analyse_beenden(room_id)
 
 
 # ── Layout-Vorschlag + Bewertung ──────────────────────────────────────
 @router.post("/rooms/{room_id}/layout/suggest")
 def suggest(room_id: int, body: LayoutRequest, dbs: Session = _db()):
-    r = dbs.query(db.Room).get(room_id)
+    r = dbs.get(db.Room, room_id)
     if not r:
         raise HTTPException(404, "Raum nicht gefunden")
 
@@ -454,10 +549,10 @@ def _derive_th(objects) -> float | None:
 
 @router.post("/layouts/{layout_id}/evaluate")
 def evaluate(layout_id: int, body: LayoutRequest, dbs: Session = _db()):
-    l = dbs.query(db.Layout).get(layout_id)
+    l = dbs.get(db.Layout, layout_id)
     if not l:
         raise HTTPException(404, "Layout nicht gefunden")
-    r = dbs.query(db.Room).get(l.room_id)
+    r = dbs.get(db.Room, l.room_id)
     if not r:
         # Orphan-Layout (Raum gelöscht, aber Layout übrig — möglich, da FK-Enforcement früher fehlte)
         raise HTTPException(404, "Raum des Layouts nicht gefunden")

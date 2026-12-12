@@ -24,7 +24,8 @@ interface Props {
   /** Rückgabe (optional): die vom Backend geclampte Position in cm — als Wahrheit fürs Rendering. */
   onMove?: (id: number | string, x_cm: number, y_cm: number) => void | Promise<{ x: number; y: number } | void>;
   /** Rotation persistiert (per patchObject/rot_deg). Nur echte Backend-IDs. */
-  onRotate?: (id: number | string, rot_deg: number) => void | Promise<void>;
+  /** Optional geht die Zielposition (cm) mit (Undo). Rückgabe: vom Server geclampte x, y, rot_deg. */
+  onRotate?: (id: number | string, rot_deg: number, pos?: { x: number; y: number }) => void | Promise<{ x: number; y: number; rot_deg: number } | void>;
   editable?: boolean;
   /** Ergebnis-Ansicht (Schritt 4/5, UX1): Grundriss leinwandfüllender statt Bearbeitungsgröße. */
   large?: boolean;
@@ -65,6 +66,31 @@ function computePxPerCm(breite_cm: number, tiefe_cm: number, large = false): num
 }
 
 const ROT_STEP = 15; // Rotation-Schrittweite der Panel-Buttons
+
+/**
+ * E8: hält ein um seinen Mittelpunkt gedrehtes Objekt im Raum (identisch zum Server,
+ * `_clamp_to_room`). px/py = linke obere Ecke des UNGEDREHTEN Rechtecks (darf negativ
+ * werden), ow/oh = Breite/Tiefe, rot = Grad. Alle Werte in px (Rand `margin` bleibt).
+ * Passt das Hüllrechteck nicht in den Raum, gilt die untere Grenze.
+ */
+export function clampRotatedPx(
+  px: number, py: number, ow: number, oh: number, rot: number,
+  roomW: number, roomH: number, margin = 3,
+) {
+  const t = ((rot || 0) * Math.PI) / 180;
+  const c = Math.abs(Math.cos(t));
+  const s = Math.abs(Math.sin(t));
+  const offX = (ow * c + oh * s - ow) / 2;
+  const offY = (ow * s + oh * c - oh) / 2;
+  const minX = margin + offX;
+  const minY = margin + offY;
+  const maxX = Math.max(minX, roomW - ow - margin - offX);
+  const maxY = Math.max(minY, roomH - oh - margin - offY);
+  return {
+    x: Math.min(maxX, Math.max(minX, px)),
+    y: Math.min(maxY, Math.max(minY, py)),
+  };
+}
 
 export default function GrundrissEditor({ breite_cm, tiefe_cm, objekte, vorschlag, onMove, onRotate, editable = true, large = false }: Props) {
   const [selected, setSelected] = useState<string | number | null>(null);
@@ -130,31 +156,42 @@ export default function GrundrissEditor({ breite_cm, tiefe_cm, objekte, vorschla
   // Selected-Panel nur im echten Bearbeitungsmodus (Jetzt + editable) auf echte Objekte.
   const selectedObj = dragEnabled ? (objekte.find((o) => o.id === selected) ?? null) : null;
 
-  // Objekt innerhalb der Raum-Wände (inkl. Breite/Höhe) halten. Bei ~90°/270°
-  // Rotation ist die Bounding-Box gedreht -> Breite/Tiefe für den Clamp tauschen
-  // (sanfter Fallback, deckt nur rechtwinklige Drehungen ab).
+  // Objekt innerhalb der Raum-Wände halten, inkl. Drehwinkel (E8, wie der Server).
   function clampPx(px: number, py: number, ow: number, oh: number, rot = 0) {
-    if (Math.round(rot) % 180 === 90) [ow, oh] = [oh, ow];
-    const maxX = Math.max(3, w - ow - 3);
-    const maxY = Math.max(3, h - oh - 3);
-    return {
-      x: Math.min(maxX, Math.max(3, px)),
-      y: Math.min(maxY, Math.max(3, py)),
-    };
+    return clampRotatedPx(px, py, ow, oh, rot, w, h);
   }
 
-  // Rotation eines Objekts um ±15° (nur echter Bearbeitungsmodus). Fehler -> zurückrollen.
+  // Rotation eines Objekts um ±15° (nur echter Bearbeitungsmodus). Der Server clampt auch
+  // bei reiner Drehung und liefert x, y, rot_deg zurück -> das ist die Wahrheit (E9).
+  // Fehler -> Winkel UND Position zurückrollen.
   async function rotateSelected(delta: number) {
     if (!selectedObj) return;
     const key = String(selectedObj.id);
     const before = rotOverride[key] ?? selectedObj.rot_deg ?? 0;
+    const beforePx = posOverride[key] ?? { x: selectedObj.x * pxPerCm, y: selectedObj.y * pxPerCm };
     const after = ((before + delta) % 360 + 360) % 360;
+    const guess = clampPx(beforePx.x, beforePx.y, Math.max(12, selectedObj.breite_cm * pxPerCm), Math.max(8, selectedObj.tiefe_cm * pxPerCm), after);
     setRotOverride((p) => ({ ...p, [key]: after }));
-    setLastAction({ kind: 'rotate', id: selectedObj.id, key, beforeRot: before, afterRot: after });
+    setPosOverride((p) => ({ ...p, [key]: guess })); // optimistisch, der Server entscheidet
     try {
-      await onRotate?.(selectedObj.id, after);
+      const saved = await onRotate?.(selectedObj.id, after);
+      let afterPx = guess;
+      if (saved && typeof saved.x === 'number' && typeof saved.y === 'number') {
+        afterPx = { x: saved.x * pxPerCm, y: saved.y * pxPerCm };
+        setPosOverride((p) => ({ ...p, [key]: afterPx }));
+      }
+      if (saved && typeof saved.rot_deg === 'number') {
+        setRotOverride((p) => ({ ...p, [key]: saved.rot_deg }));
+      }
+      setLastAction({
+        kind: 'rotate', id: selectedObj.id, key,
+        beforeRot: before, afterRot: after,
+        beforePx, beforeCm: { x: beforePx.x / pxPerCm, y: beforePx.y / pxPerCm }, afterPx,
+      });
     } catch {
-      setRotOverride((p) => ({ ...p, [key]: before })); // Speichern fehlgeschlagen -> zurückrollen
+      // Speichern fehlgeschlagen -> Winkel UND Position zurückrollen
+      setRotOverride((p) => ({ ...p, [key]: before }));
+      setPosOverride((p) => ({ ...p, [key]: beforePx }));
     }
   }
 
@@ -166,15 +203,23 @@ export default function GrundrissEditor({ breite_cm, tiefe_cm, objekte, vorschla
       if (a.kind === 'move' && a.beforePx && a.beforeCm) {
         setPosOverride((p) => ({ ...p, [a.key]: a.beforePx! }));
         await onMove?.(a.id, a.beforeCm.x, a.beforeCm.y);
-      } else if (a.beforeRot !== undefined) {
+      } else if (a.kind === 'rotate' && a.beforeRot !== undefined) {
+        // Winkel UND Position zurück (die Drehung kann das Objekt per Clamping verschoben haben)
         setRotOverride((p) => ({ ...p, [a.key]: a.beforeRot! }));
-        await onRotate?.(a.id, a.beforeRot!);
+        if (a.beforePx) setPosOverride((p) => ({ ...p, [a.key]: a.beforePx! }));
+        const saved = await onRotate?.(a.id, a.beforeRot!, a.beforeCm);
+        if (saved && typeof saved.x === 'number' && typeof saved.y === 'number') {
+          setPosOverride((p) => ({ ...p, [a.key]: { x: saved.x * pxPerCm, y: saved.y * pxPerCm } }));
+        }
+        if (saved && typeof saved.rot_deg === 'number') {
+          setRotOverride((p) => ({ ...p, [a.key]: saved.rot_deg }));
+        }
       }
       setLastAction(null);
     } catch {
       // Persistenz des Undo fehlgeschlagen -> zurück zum Zustand VOR dem Undo
-      if (a.kind === 'move' && a.afterPx) setPosOverride((p) => ({ ...p, [a.key]: a.afterPx! }));
-      else if (a.afterRot !== undefined) setRotOverride((p) => ({ ...p, [a.key]: a.afterRot! }));
+      if (a.afterPx) setPosOverride((p) => ({ ...p, [a.key]: a.afterPx! }));
+      if (a.kind === 'rotate' && a.afterRot !== undefined) setRotOverride((p) => ({ ...p, [a.key]: a.afterRot! }));
     }
   }
 

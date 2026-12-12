@@ -1,5 +1,6 @@
 """SQLAlchemy-Datenmodell für Roomr (Räume, Fotos, Objekte, Layouts, Szenarien)."""
 import datetime as dt
+import os
 
 from sqlalchemy import (
     JSON, Boolean, Column, DateTime, Float, ForeignKey, Integer, String, create_engine,
@@ -10,11 +11,8 @@ from app.settings import settings
 
 Base = declarative_base()
 
-_db_path = f"{settings.upload_dir.rstrip('/')}/../roomr.db" if settings.upload_dir else "roomr.db"
-# Normiere zu absolutem Pfad unter Repo/data
-import os
-_abs = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "data", "roomr.db"))
-os.makedirs(os.path.dirname(_abs), exist_ok=True)
+os.makedirs(settings.data_dir, exist_ok=True)
+_abs = os.path.join(settings.data_dir, "roomr.db")
 
 engine = create_engine(f"sqlite:///{_abs}", connect_args={"check_same_thread": False})
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)

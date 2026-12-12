@@ -64,7 +64,7 @@ async def test_analyze_requires_photos(client):
 
 def test_room_update_schema_knows_raum_maße():
     from app.routers.rooms import RoomUpdate
-    body = RoomUpdate(raum_breite_cm=350, raum_tiefe_cm=420).dict(exclude_none=True)
+    body = RoomUpdate(raum_breite_cm=350, raum_tiefe_cm=420).model_dump(exclude_none=True)
     assert body == {"raum_breite_cm": 350, "raum_tiefe_cm": 420}
 
 

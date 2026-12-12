@@ -117,7 +117,7 @@ export default function RoomsScreen() {
       <View style={styles.addRow}>
         <TextInput
           style={styles.input} placeholder="Neuer Raum (z.B. Wohnzimmer)"
-          placeholderTextColor={colors.textMuted} value={newName} onChangeText={setNewName}
+          placeholderTextColor={colors.textMuted} value={newName} onChangeText={setNewName} maxLength={100}
           onSubmitEditing={addRoom} returnKeyType="done"
         />
         <TouchableOpacity style={styles.addBtn} onPress={addRoom} testID="addRoomBtn">

@@ -1,0 +1,67 @@
+# Roomr
+
+Roomr hilft beim Einrichten von Räumen: Aus Fotos eines Raums schätzt eine Cloud-KI Maße und Objekte, die man in der App am Grundriss anpassen kann. Das Backend (FastAPI, SQLite) hält Räume, Objekte und Layouts und ruft die KI serverseitig auf.
+
+## Aufbau
+
+- Backend im Repo-Root: `app/` (FastAPI), `tests/` (pytest), `pyproject.toml`.
+- App in `mobile/` (Expo / React Native, TypeScript).
+- `systemd/` enthält Vorlagen mit alten Pfaden. Das Backend ist aktuell nicht deployed.
+
+## Backend einrichten
+
+```bash
+uv venv .venv && uv pip install -e '.[dev]'
+```
+
+## Tests
+
+```bash
+.venv/bin/pytest tests/ -q
+```
+
+Die Tests laufen ohne Umgebungsvariablen und ohne `.env`: Sie nutzen einen Temp-Ordner und Wegwerf-Werte, die KI ist ein Fake.
+
+## Lokal starten
+
+```bash
+cp .env.example .env   # Werte eintragen, .env wird nicht committet
+.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port <port>
+```
+
+Zum Anmelden braucht das Backend mindestens `ROOMR_JWT_SECRET`, `ROOMR_ADMIN_USER`, `ROOMR_ADMIN_PASSWORD_SALT` und `ROOMR_ADMIN_PASSWORD_HASH`. Ohne KI-Key laufen alle Endpunkte außer der Raum-Analyse. Ein leerer Wert in `.env` (z. B. `ROOMR_PORT=`) gilt als nicht gesetzt, es greift der Default. Host und Port werden über die uvicorn-Optionen gesetzt, nicht über die Umgebung.
+
+## Umgebungsvariablen
+
+Einstellungen kommen aus der Umgebung oder aus einer `.env` im Arbeitsordner (Präfix `ROOMR_`). Vorlage: `.env.example`.
+
+| Variable | Zweck | Pflicht? |
+|---|---|---|
+| `ROOMR_HOST` | In `app/settings.py` deklariert (Default `127.0.0.1`), vom Code derzeit nicht gelesen. Adresse über `uvicorn --host` setzen. | optional |
+| `ROOMR_PORT` | Wie `ROOMR_HOST` (Default `8790`), vom Code derzeit nicht gelesen. Port über `uvicorn --port` setzen. | optional |
+| `ROOMR_JWT_SECRET` | Geheimnis zum Signieren der Anmelde-Tokens. | Pflicht für Anmeldung |
+| `ROOMR_ADMIN_USER` | Benutzername des Admin-Logins. | Pflicht für Anmeldung |
+| `ROOMR_ADMIN_PASSWORD_SALT` | Salt des Admin-Passwort-Hashes. | Pflicht für Anmeldung |
+| `ROOMR_ADMIN_PASSWORD_HASH` | Hash des Admin-Passworts. | Pflicht für Anmeldung |
+| `ROOMR_DEVICE_TOKEN` | Statisches Geräte-Token für das App-Bundle. | optional |
+| `ROOMR_DATA_DIR` | Datenordner mit `roomr.db` und `uploads/`. Default: `data/` im Repo. | optional |
+| `ROOMR_UPLOAD_DIR` | Ordner für Foto-Uploads. Default: `<ROOMR_DATA_DIR>/uploads`. | optional |
+| `ROOMR_DEEPSEEK_API_KEY` | API-Key der Cloud-KI (DeepSeek) für die Raum-Analyse. | optional, nötig für Analyse |
+| `ROOMR_MOEBEL_API_KEY` | Reserviert für die spätere Möbel-/Kauf-API, vom Code derzeit nicht gelesen. | optional |
+| `HERMES_HOME` | Ordner, dessen `.env` als Rückfall für den KI-Key dient (Default `~/.hermes`). | optional |
+
+### Woher kommt der KI-Key?
+
+1. `ROOMR_DEEPSEEK_API_KEY` (Umgebung oder `.env`).
+2. Sonst `DEEPSEEK_API_KEY` aus `$HERMES_HOME/.env` (Default `~/.hermes/.env`).
+
+Fehlt beides, antwortet die Analyse mit einem Fehler. Der Key gehört nie ins Repo und nie in die App.
+
+## App
+
+```bash
+cd mobile
+npm ci
+npx tsc --noEmit
+npm test
+```

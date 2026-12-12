@@ -5,6 +5,16 @@ import httpx
 import pytest
 
 
+@pytest.fixture(autouse=True)
+def _vision_zuruecksetzen():
+    """Die Tests setzen vision.* per Zuweisung; ohne Rücksetzen laufen spätere Tests gegen den Fake."""
+    from app.core import vision
+    orig = {n: getattr(vision, n) for n in ("analyze_room", "suggest_layout", "evaluate_layout")}
+    yield
+    for n, f in orig.items():
+        setattr(vision, n, f)
+
+
 @pytest.fixture
 async def client(auth_headers):
     from app.main import app
@@ -181,7 +191,7 @@ async def test_update_object_clamps_to_room_rotated(client):
     # 90° gedreht: die effektive Breite ist jetzt 40 (Tiefe), nicht 60
     r = await client.patch(f"/api/rooms/{rid}/objects/{oid}", json={"x": 9999, "y": 0, "rot_deg": 90})
     assert r.status_code == 200
-    assert r.json()["x"] == 160.0  # 200 - 40 (gedrehte Breite = alte Tiefe)
+    assert r.json()["x"] == 150.0  # E8: Hüllrechteck 40x60 um die Mitte; x+30+20 <= 200
 
 
 async def test_analyze_allowed_without_eich_when_manual_maße_set(client):

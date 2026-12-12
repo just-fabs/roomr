@@ -1,11 +1,15 @@
 """FastAPI-App-Fabrik für Roomr."""
 import json
+import math
 import os
+import re
 from contextlib import asynccontextmanager
 
 import httpx
 import jwt as pyjwt
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
@@ -72,6 +76,27 @@ async def http_exception_handler(request: Request, exc: HTTPException):
     # liefert FastAPI nur {"detail": ...}, aber der Mobile-Client liest error.message
     # (siehe die anderen Handler unten), wodurch die klare Meldung verloren ging.
     return JSONResponse(status_code=exc.status_code, content={"error": {"code": "ERR_REQUEST", "message": exc.detail, "details": {}}})
+
+
+def _finite_safe(v):
+    """Ersetzt NaN/Infinity (nicht als JSON ausgebbar) rekursiv durch Text."""
+    if isinstance(v, float) and not math.isfinite(v):
+        return "NaN" if math.isnan(v) else ("Infinity" if v > 0 else "-Infinity")
+    if isinstance(v, str):
+        # einzelne Surrogate (z.B. "\ud800") lassen sich nicht als UTF-8 ausgeben (B-16)
+        return re.sub("[\ud800-\udfff]", "\ufffd", v)
+    if isinstance(v, dict):
+        return {_finite_safe(k): _finite_safe(x) for k, x in v.items()}
+    if isinstance(v, (list, tuple)):
+        return [_finite_safe(x) for x in v]
+    return v
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error_handler(request: Request, exc: RequestValidationError):
+    # FastAPI-Standardform {"detail": [...]}, aber NaN/Infinity in input/ctx würden die
+    # JSON-Ausgabe sprengen (-> 500). Darum vorher durch Text ersetzen (B-04).
+    return JSONResponse(status_code=422, content=jsonable_encoder({"detail": _finite_safe(exc.errors())}))
 
 
 @app.exception_handler(httpx.HTTPError)

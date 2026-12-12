@@ -177,10 +177,8 @@ async def test_negative_object_dims_rejected(client):
 def test_nan_rot_deg_rejected_by_pydantic():
     """NaN/Infinity rot_deg: Pydantic `allow_inf_nan=False` (Fix #15) lehnt Non-Finite ab.
 
-    Ohne den Guard würde object in _clamp_to_room round(NaN) -> ValueError -> 500. Der Guard
-    stellt sicher, dass der 500-Pfad nie erreicht wird. (FastAPI-Roundtrip mit NaN crasht in
-    Starlettes nativen ValidationError-Handler selbst — Framework-Edge, nicht Roomr-Code. Die
-    App sendet nie NaN, da JSON.stringify(NaN)===null.)"""
+    Das Schema allein wird hier direkt geprüft (ValidationError). Per HTTP kommt für
+    NaN/Infinity 422; das deckt tests/test_validation.py ab (test_patch_rot_deg_nicht_endlich_422)."""
     from app.routers.rooms import ObjectUpdate
     with pytest.raises(ValidationError):
         ObjectUpdate(rot_deg=float("nan"))

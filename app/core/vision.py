@@ -9,7 +9,7 @@ Verantwortlich:
 
 Alle Calls gehen direkt an die DeepSeek-API (OpenAI-kompatibel). Kein GPT/kein
 OpenRouter mehr im Code. Der API-Key wird serverseitig aus der Hermes-.env
-gelesen (~/.hermes/.env → DEEPSEEK_API_KEY) und NIE in die App oder ins Repo
+gelesen (ROOMR_DEEPSEEK_API_KEY, sonst ~/.hermes/.env → DEEPSEEK_API_KEY) und NIE in die App oder ins Repo
 geschrieben.
 """
 import json
@@ -17,26 +17,36 @@ import os
 
 import httpx
 
+from app.settings import settings
+
 _DEEPSEEK_URL = "https://api.deepseek.com/chat/completions"
 _VISION_MODEL = "deepseek-v4-flash-vision-exp"
 _TEXT_MODEL = "deepseek-v4-flash"
 
-_HERMES_ENV = os.environ.get("HERMES_HOME", "/home/fabs/.hermes") + "/.env"
+def _hermes_env_path() -> str:
+    return os.path.join(os.environ.get("HERMES_HOME") or os.path.expanduser("~/.hermes"), ".env")
 
 
 def _load_key() -> str:
-    """Liest DEEPSEEK_API_KEY aus der Hermes-.env (serverseitig, nie in App/Repo)."""
+    """DeepSeek-Key: zuerst ROOMR_DEEPSEEK_API_KEY, sonst DEEPSEEK_API_KEY aus $HERMES_HOME/.env."""
+    key = (settings.deepseek_api_key or "").strip()
+    if key:
+        return key
+    path = _hermes_env_path()
     try:
-        with open(_HERMES_ENV) as f:
+        with open(path) as f:
             for line in f:
                 line = line.strip()
                 if line.startswith("DEEPSEEK_API_KEY="):
                     val = line.split("=", 1)[1].strip().strip('"').strip("'")
                     if val and not val.startswith("#"):
                         return val
-    except OSError as exc:
-        raise RuntimeError(f"DeepSeek-Konfig nicht lesbar: {exc}")
-    raise RuntimeError("DEEPSEEK_API_KEY fehlt in ~/.hermes/.env")
+    except OSError:
+        pass
+    raise RuntimeError(
+        "DeepSeek-Key fehlt: ROOMR_DEEPSEEK_API_KEY setzen oder DEEPSEEK_API_KEY in "
+        "$HERMES_HOME/.env (Standard ~/.hermes/.env) eintragen"
+    )
 
 
 def _encode_image(path: str) -> str:
@@ -71,7 +81,11 @@ def _call(messages: list, model: str, temperature: float = 0.2) -> dict:
     content = (message.get("content") or message.get("reasoning_content") or "").strip()
     if not content:
         raise json.JSONDecodeError("KI-Antwort ohne Inhalt (content/reasoning_content leer)", "", 0)
-    data = json.loads(content)
+    def _ablehnen(konstante: str):
+        # NaN/Infinity sind kein JSON; Python nimmt sie sonst stillschweigend an (RV-S-01)
+        raise json.JSONDecodeError(f"KI-Antwort enthält {konstante}", content, 0)
+
+    data = json.loads(content, parse_constant=_ablehnen)
     if not isinstance(data, dict):
         # z.B. JSON-Array als Top-Level -> in _ai_object_list/.get wäre das ein AttributeError(500)
         raise json.JSONDecodeError("KI-Antwort ist kein JSON-Objekt", "", 0)
