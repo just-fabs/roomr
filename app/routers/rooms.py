@@ -7,7 +7,7 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, ValidationError
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints, ValidationError, field_validator
 from sqlalchemy.orm import Session, selectinload
 
 from app import db
@@ -53,20 +53,10 @@ def _analyse_beenden(room_id: int) -> None:
 _STRICT = ConfigDict(allow_inf_nan=False)
 
 
-def _utf8_pruefen(v: str) -> str:
-    """Lehnt Zeichenketten mit einzelnen Surrogaten ab (nicht als UTF-8 speicherbar, RV-K-04)."""
-    try:
-        v.encode("utf-8")
-    except UnicodeEncodeError:
-        raise ValueError("Text enthält ungültige Unicode-Zeichen")
-    return v
-
-
-_Utf8 = AfterValidator(_utf8_pruefen)
-_Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100), _Utf8]
-_Ziel = Annotated[str, StringConstraints(max_length=2000), _Utf8]
-_Kategorie = Annotated[str, StringConstraints(max_length=100), _Utf8]
-_EichBeschreibung = Annotated[str, StringConstraints(max_length=200), _Utf8]
+_Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+_Ziel = Annotated[str, StringConstraints(max_length=2000)]
+_Kategorie = Annotated[str, StringConstraints(max_length=100)]
+_EichBeschreibung = Annotated[str, StringConstraints(max_length=200)]
 # Maße in cm: größer 0, höchstens 100 m
 _Cm = Annotated[float, Field(gt=0, le=10000, allow_inf_nan=False)]
 
@@ -118,46 +108,97 @@ class ObjectUpdate(BaseModel):
 # Die KI (DeepSeek) darf beliebigen Inhalt liefern. Damit ein kaputtes
 # Objekt nicht als roher 500 durchschlägt (KeyError/TypeError in o.get) bzw.
 # ein String {"x":"120"} in der Float-Spalte landet, normalisieren wir hier.
+def _keine_bool(v):
+    # bool ist in Python ein int: `true` würde sonst still als 1 cm/1 Punkt gespeichert (RV3-K-02)
+    if isinstance(v, bool):
+        raise ValueError("Wahrheitswert statt Zahl")
+    return v
+
+
+# Grenzen wie bei einer Eingabe (E14, RV3-S-02):
+#  _KiCm    = Maß wie _Cm (höchstens 10000, endlich), aber 0 erlaubt: 0 = Maß nicht erkannt (Default der Modelle)
+#  _KiLage  = x/y/rot_deg wie ObjectUpdate: endlich (die Eingabe kennt keine weitere Grenze)
+#  _KiScore = endliche Zahl (keine Eingabe-Entsprechung; Prompt: 0-100)
+_KiCm = Annotated[float, BeforeValidator(_keine_bool), Field(ge=0, le=10000, allow_inf_nan=False)]
+_KiLage = Annotated[float, BeforeValidator(_keine_bool), Field(allow_inf_nan=False)]
+_KiScore = Annotated[float, BeforeValidator(_keine_bool), Field(allow_inf_nan=False)]
+
+# Freitext der KI (begruendung/kommentar): keine Eingabe-Entsprechung, daher feste Grenze (Zeichen)
+KI_TEXT_MAX = 10000
+
+
 class AiObject(BaseModel):
     model_config = _STRICT
     name: str = "Objekt"
     kategorie: str = ""
-    x: float = 0
-    y: float = 0
-    breite_cm: float = 0
-    tiefe_cm: float = 0
-    hoehe_cm: float | None = None
+    x: _KiLage = 0
+    y: _KiLage = 0
+    breite_cm: _KiCm = 0
+    tiefe_cm: _KiCm = 0
+    hoehe_cm: _KiCm | None = None
 
 
 class AiLayoutItem(BaseModel):
     model_config = _STRICT
     name: str = ""
-    x: float = 0
-    y: float = 0
-    breite_cm: float = 0
-    tiefe_cm: float = 0
-    rot_deg: float = 0
+    x: _KiLage = 0
+    y: _KiLage = 0
+    breite_cm: _KiCm = 0
+    tiefe_cm: _KiCm = 0
+    rot_deg: _KiLage = 0
 
 
 class AiNeuesMoebel(BaseModel):
     model_config = _STRICT
     name: str = ""
-    breite_cm: float = 0
-    tiefe_cm: float = 0
+    breite_cm: _KiCm = 0
+    tiefe_cm: _KiCm = 0
     kauf_hinweis: str = ""
 
 
 class AiEval(BaseModel):
     model_config = _STRICT
-    funktionalitaet: float = 0
-    aesthetik: float = 0
-    gesamt: float = 0
+    funktionalitaet: _KiScore = 0
+    aesthetik: _KiScore = 0
+    gesamt: _KiScore = 0
 
 
 class AiRaum(BaseModel):
     model_config = _STRICT
     breite_cm: _Cm | None = None
     tiefe_cm: _Cm | None = None
+
+    @field_validator("breite_cm", "tiefe_cm", mode="before")
+    @classmethod
+    def _null_ist_nicht_erkannt(cls, v):
+        # E22: 0 (auch 0.0, "0", "0.0") gilt wie null als „nicht erkannt"; alles andere prüft _Cm.
+        # Zahl als Text folgt den Regeln der Zahl; Wahrheitswerte sind ungültig (RV3-K-02).
+        _keine_bool(v)
+        if isinstance(v, str):
+            try:
+                zahl = float(v.strip())
+            except ValueError:
+                return v  # _Cm lehnt es ab
+            return None if zahl == 0 else v
+        if isinstance(v, (int, float)) and v == 0:
+            return None
+        return v
+
+
+def _ai_text(raw, feld: str):
+    """Freitext der KI: Text oder Liste aus Texten (mit Zeilenumbruch verbunden); sonst 502 (RV3-S-01).
+
+    None = Feld fehlt/null. Nach dem Verbinden gilt KI_TEXT_MAX.
+    """
+    if raw is None:
+        return None
+    if isinstance(raw, list) and all(isinstance(t, str) for t in raw):
+        raw = "\n".join(raw)
+    if not isinstance(raw, str):
+        raise HTTPException(502, f"KI lieferte ungültigen Text in {feld}")
+    if len(raw) > KI_TEXT_MAX:
+        raise HTTPException(502, f"KI-Text in {feld} zu lang (über {KI_TEXT_MAX} Zeichen)")
+    return raw
 
 
 def _ai_raum(raw) -> dict:
@@ -483,7 +524,7 @@ def analyze(room_id: int, dbs: Session = _db()):
             # Raummaße nur von der KI übernehmen, wenn der Nutzer sie nicht selbst gesetzt hat (F1) —
             # sonst würde eine Re-Analyse eine bewusste manuelle Korrektur wieder verwerfen.
             if not r.raum_maße_manuell:
-                if ai_raum["breite_cm"]:
+                if ai_raum["breite_cm"]:  # None und 0 = nicht erkannt (E22)
                     r.raum_breite_cm = ai_raum["breite_cm"]
                 if ai_raum["tiefe_cm"]:
                     r.raum_tiefe_cm = ai_raum["tiefe_cm"]
@@ -528,13 +569,14 @@ def suggest(room_id: int, body: LayoutRequest, dbs: Session = _db()):
     result = vision.suggest_layout(bw, th, objekte, body.ziel or r.ziel)
     layout = _ai_layout_list(result.get("layout", []))
     neue_moebel = _ai_neue_moebel(result.get("neue_moebel", []))
+    begruendung = _ai_text(result.get("begruendung"), "begruendung") or ""  # 502 vor jedem Schreiben
     layout_rec = db.Layout(room_id=room_id, name=f"KI-{len(r.layouts)+1}", ist_kI=True, objects_json=layout,
-                           kommentar=result.get("begruendung", ""))
+                           kommentar=begruendung)
     dbs.add(layout_rec)
     dbs.commit()
     dbs.refresh(layout_rec)
     return {"layout_id": layout_rec.id, "layout": layout, "neue_moebel": neue_moebel,
-            "begruendung": result.get("begruendung", "")}
+            "begruendung": begruendung}
 
 
 def _derive_bw(objects) -> float | None:
@@ -565,9 +607,11 @@ def evaluate(layout_id: int, body: LayoutRequest, dbs: Session = _db()):
         raise HTTPException(400, "Raummaße unbekannt — erst analysieren oder Objekte mit Maßen anlegen")
     result = vision.evaluate_layout(bw, th, l.objects_json, body.ziel or r.ziel)
     ev = _ai_eval(result)
+    kommentar = _ai_text(result.get("kommentar"), "kommentar")  # 502 vor jedem Schreiben
     l.score_funktionalitaet = ev["funktionalitaet"]
     l.score_aesthetik = ev["aesthetik"]
     l.score_gesamt = ev["gesamt"]
-    l.kommentar = result.get("kommentar", l.kommentar)
+    if kommentar is not None:
+        l.kommentar = kommentar
     dbs.commit()
     return {"layout_id": layout_id, "bewertung": {**ev, "kommentar": l.kommentar, "tipps": result.get("tipps", [])}}

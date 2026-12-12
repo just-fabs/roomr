@@ -13,6 +13,7 @@ gelesen (ROOMR_DEEPSEEK_API_KEY, sonst ~/.hermes/.env → DEEPSEEK_API_KEY) und 
 geschrieben.
 """
 import json
+import math
 import os
 
 import httpx
@@ -85,10 +86,29 @@ def _call(messages: list, model: str, temperature: float = 0.2) -> dict:
         # NaN/Infinity sind kein JSON; Python nimmt sie sonst stillschweigend an (RV-S-01)
         raise json.JSONDecodeError(f"KI-Antwort enthält {konstante}", content, 0)
 
-    data = json.loads(content, parse_constant=_ablehnen)
+    def _endlich(text: str) -> float:
+        # `1e400` ist gültiges JSON, ergibt in Python aber inf (parse_constant sieht es nicht)
+        wert = float(text)
+        if not math.isfinite(wert):
+            raise json.JSONDecodeError(f"KI-Antwort enthält nicht endliche Zahl {text[:20]}", content, 0)
+        return wert
+
+    def _ganzzahl(text: str) -> int:
+        # sehr lange Ziffernfolgen (>4300 Stellen) lösen sonst ValueError aus; Größe wird später geprüft
+        try:
+            return int(text)
+        except ValueError:
+            raise json.JSONDecodeError("KI-Antwort enthält unzulässig große Ganzzahl", content, 0)
+
+    data = json.loads(content, parse_constant=_ablehnen, parse_float=_endlich, parse_int=_ganzzahl)
     if not isinstance(data, dict):
         # z.B. JSON-Array als Top-Level -> in _ai_object_list/.get wäre das ein AttributeError(500)
         raise json.JSONDecodeError("KI-Antwort ist kein JSON-Objekt", "", 0)
+    try:
+        # einzelne Surrogate (\\ud800) sind nicht als UTF-8 ausgebbar -> sonst 500 bei der Antwort
+        json.dumps(data, ensure_ascii=False, allow_nan=False).encode("utf-8")
+    except (UnicodeEncodeError, ValueError):
+        raise json.JSONDecodeError("KI-Antwort nicht als UTF-8/JSON ausgebbar", "", 0)
     return data
 
 

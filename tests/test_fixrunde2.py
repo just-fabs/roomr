@@ -125,7 +125,7 @@ def test_ki_evaluate_nan_502(c, monkeypatch):
     assert c.post(f"/api/layouts/{lid}/evaluate", json={"ziel": "x"}).status_code == 502
 
 
-@pytest.mark.parametrize("breite", ["-5", "20000", "0"])
+@pytest.mark.parametrize("breite", ["-5", "20000"])
 def test_ki_raummass_ausserhalb_502(c, monkeypatch, breite):
     rid = _raum_mit_foto(c)
     _roh(monkeypatch, _roh_analyse(raum='{"breite_cm": %s, "tiefe_cm": 300}' % breite))
