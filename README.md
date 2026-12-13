@@ -43,7 +43,8 @@ Einstellungen kommen aus der Umgebung oder aus einer `.env` im Arbeitsordner (Pr
 | `ROOMR_ADMIN_USER` | Benutzername des Admin-Logins. | Pflicht für Anmeldung |
 | `ROOMR_ADMIN_PASSWORD_SALT` | Salt des Admin-Passwort-Hashes. | Pflicht für Anmeldung |
 | `ROOMR_ADMIN_PASSWORD_HASH` | Hash des Admin-Passworts. | Pflicht für Anmeldung |
-| `ROOMR_DEVICE_TOKEN` | Statisches Geräte-Token für das App-Bundle. | optional |
+| `ROOMR_DEVICE_TOKEN` | Statisches Geräte-Token für die App. Muss derselbe Wert sein wie `EXPO_PUBLIC_ROOMR_DEVICE_TOKEN` beim App-Bau. | optional |
+| `EXPO_PUBLIC_ROOMR_DEVICE_TOKEN` | Nur beim App-Bau (nicht im Backend): Geräte-Token, das Expo fest in die App einsetzt. Lokal in `mobile/.env.local`, bei EAS als Umgebungsvariable des Builds. Vorlage: `mobile/.env.example`. | Pflicht für die App |
 | `ROOMR_DATA_DIR` | Datenordner mit `roomr.db` und `uploads/`. Default: `data/` im Repo. | optional |
 | `ROOMR_UPLOAD_DIR` | Ordner für Foto-Uploads. Default: `<ROOMR_DATA_DIR>/uploads`. | optional |
 | `ROOMR_DEEPSEEK_API_KEY` | API-Key der Cloud-KI (DeepSeek) für die Raum-Analyse. | optional, nötig für Analyse |
@@ -65,3 +66,14 @@ npm ci
 npx tsc --noEmit
 npm test
 ```
+
+### App bauen
+
+Das Geräte-Token steht nicht im Quelltext. Es kommt beim Bau aus der Umgebung:
+
+- Lokal (z. B. `npx expo start`): `mobile/.env.example` nach `mobile/.env.local` kopieren und `EXPO_PUBLIC_ROOMR_DEVICE_TOKEN` füllen. `.env` und `.env.local` sind ignoriert und werden nicht eingecheckt.
+- EAS-Build: `EXPO_PUBLIC_ROOMR_DEVICE_TOKEN` als Umgebungsvariable des Builds setzen (in EAS, nicht in `eas.json`).
+- Der Wert muss derselbe sein wie `ROOMR_DEVICE_TOKEN` im Backend.
+- Ein neuer Wert braucht einen neuen App-Bau, denn Expo setzt ihn beim Bau fest ein.
+- Ohne Wert zeigt die App „Diese App wurde ohne Geräte-Token gebaut.“ und sendet keinen Anmeldeversuch.
+- Das Token steckt weiterhin im fertigen APK (ohne Anmeldemaske nicht vermeidbar), nur nicht mehr im Repo.

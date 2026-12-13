@@ -8,18 +8,27 @@ export const BRIDGE_BASE = 'http://100.126.26.21:8791';
 // Einzelnutzer-Login: Roomr läuft nur für ein Gerät im Tailnet. Statt des Admin-Passworts
 // (S2 — stand vorher im Klartext im Repo/App-Bundle) verwendet die App ein separates,
 // serverseitig rotierbares Geräte-Token; das Admin-Passwort existiert nur noch in der
-// Backend-.env. Das Token steht trotzdem im App-Bundle (unvermeidbar ohne eigene Login-UI),
-// kompromittiert bei einem Leak aber nur das Gerät, nicht den Admin-Zugang.
-const DEVICE_TOKEN = 'REMOVED_DEVICE_TOKEN';
+// Backend-.env. Das Token steht trotzdem im fertigen APK (unvermeidbar ohne eigene Login-UI),
+// kompromittiert bei einem Leak aber nur das Gerät, nicht den Admin-Zugang. Im Repo steht es
+// nicht: Expo setzt EXPO_PUBLIC_ROOMR_DEVICE_TOKEN beim Bau fest ein (lokal mobile/.env.local,
+// bei EAS als Umgebungsvariable des Builds). Siehe README, Abschnitt „App bauen“.
+export const NO_TOKEN_MESSAGE = 'Diese App wurde ohne Geräte-Token gebaut.';
+// Zugriff zur Laufzeit der Funktion und mit fester Schreibweise: Expo ersetzt nur genau
+// `process.env.EXPO_PUBLIC_…` beim Bau.
+const deviceToken = () => process.env.EXPO_PUBLIC_ROOMR_DEVICE_TOKEN ?? '';
 const TOKEN_KEY = 'roomr_token';
 
 let tokenPromise: Promise<string> | null = null;
 
 async function login(): Promise<string> {
+  const deviceTokenValue = deviceToken().trim();
+  // Kein Anmeldeversuch mit leerem Token. Wirft vor dem Netzwerkaufruf; in getToken setzt der
+  // catch tokenPromise zurück, es entsteht also kein vergiftetes Promise.
+  if (!deviceTokenValue) throw new Error(NO_TOKEN_MESSAGE);
   const res = await fetch(`${BRIDGE_BASE}/api/auth/token`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ device_token: DEVICE_TOKEN }),
+    body: JSON.stringify({ device_token: deviceTokenValue }),
   });
   const body = await res.json().catch(() => null);
   if (!res.ok) throw new Error(body?.error?.message ?? 'Login fehlgeschlagen');
