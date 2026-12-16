@@ -5,7 +5,8 @@ from collections import defaultdict
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
-from app.core.auth import issue_access_token, verify_device_token, verify_password
+from app.core.auth import issue_access_token, missing_admin_config, verify_device_token, verify_password
+from app.core.errors import AuthConfigError
 from app.settings import settings
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -42,8 +43,9 @@ def login(body: LoginRequest, request: Request):
             raise HTTPException(401, "Ungültiges Geräte-Token")
         return {"access_token": issue_access_token(1), "token_type": "bearer"}
 
-    if not settings.admin_user or not settings.admin_password_hash:
-        raise HTTPException(500, "Admin-Login nicht konfiguriert (ROOMR_ADMIN_USER/-HASH fehlen in .env)")
+    fehlt = missing_admin_config()
+    if fehlt:
+        raise AuthConfigError(f"Admin-Login nicht konfiguriert: {', '.join(fehlt)} setzen (Umgebung oder .env)")
     if not body.username or not body.password:
         raise HTTPException(400, "Benutzername/Passwort oder Geräte-Token erforderlich")
     ok = body.username == settings.admin_user and verify_password(

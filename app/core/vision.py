@@ -17,6 +17,7 @@ import math
 
 import httpx
 
+from app.core.errors import VisionConfigError
 from app.settings import settings
 
 
@@ -24,7 +25,7 @@ def _fehlend(*paare: tuple[str, str]) -> None:
     """Wirft eine Meldung mit ALLEN fehlenden Variablen (nie mit einem Wert)."""
     namen = [variable for wert, variable in paare if not (wert or "").strip()]
     if namen:
-        raise RuntimeError(f"KI-Konfiguration unvollständig: {', '.join(namen)} setzen (Umgebung oder .env)")
+        raise VisionConfigError(f"KI-Konfiguration unvollständig: {', '.join(namen)} setzen (Umgebung oder .env)")
 
 
 def _require(wert: str, variable: str) -> str:
@@ -47,7 +48,7 @@ def _chat_url() -> str:
         gepruft = None
     if gepruft is None or gepruft.scheme not in ("http", "https") or not gepruft.host:
         # bewusst ohne die URL selbst in der Meldung (könnte Zugangsdaten enthalten)
-        raise RuntimeError("KI-Konfiguration ungültig: ROOMR_AI_BASE_URL ist keine gültige http(s)-URL")
+        raise VisionConfigError("KI-Konfiguration ungültig: ROOMR_AI_BASE_URL ist keine gültige http(s)-URL")
     return url
 
 
