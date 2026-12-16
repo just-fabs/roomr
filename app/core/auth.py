@@ -7,6 +7,7 @@ import secrets
 import jwt as pyjwt
 from fastapi import Header, HTTPException
 
+from app.core.errors import AuthConfigError
 from app.settings import settings
 
 _ALGO = "HS256"
@@ -15,8 +16,32 @@ _ALGO = "HS256"
 def _secret() -> str:
     # Produktionspflicht: ROOMR_JWT_SECRET in .env. Kein unsicherer Fallback.
     if not settings.jwt_secret:
-        raise RuntimeError("ROOMR_JWT_SECRET fehlt in .env")
+        raise AuthConfigError("Anmelde-Konfiguration unvollständig: ROOMR_JWT_SECRET setzen (Umgebung oder .env)")
     return settings.jwt_secret
+
+
+def missing_login_config() -> list[str]:
+    """Namen der fehlenden Anmelde-Variablen (nie Werte). Leer = Anmeldung möglich.
+
+    Das JWT-Geheimnis ist immer Pflicht; dazu mindestens ein Anmeldeweg: Geräte-Token
+    oder vollständiger Admin-Login (Benutzer, Salt, Hash).
+    """
+    fehlt = []
+    if not settings.jwt_secret:
+        fehlt.append("ROOMR_JWT_SECRET")
+    if not settings.device_token:
+        fehlt_admin = missing_admin_config()
+        if fehlt_admin:
+            fehlt.append("ROOMR_DEVICE_TOKEN oder " + ", ".join(fehlt_admin))
+    return fehlt
+
+
+def missing_admin_config() -> list[str]:
+    return [name for name, wert in (
+        ("ROOMR_ADMIN_USER", settings.admin_user),
+        ("ROOMR_ADMIN_PASSWORD_SALT", settings.admin_password_salt),
+        ("ROOMR_ADMIN_PASSWORD_HASH", settings.admin_password_hash),
+    ) if not wert]
 
 
 def _now() -> int:

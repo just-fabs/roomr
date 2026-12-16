@@ -158,6 +158,7 @@ Fehler kommen als `{"error": {"code", "message", "details"}}`. Ausnahme: Validie
 | Code | Status | Bedeutung |
 |---|---|---|
 | `ERR_REQUEST` | 4xx | Ungültige Anfrage, nicht angemeldet, nicht gefunden |
+| `ERR_AUTH_CONFIG` | 500 | Anmelde-Konfiguration fehlt (z. B. `ROOMR_JWT_SECRET`), die Meldung nennt die Variablen |
 | `ERR_VISION_CONFIG` | 502 | KI-Konfiguration fehlt oder ist ungültig |
 | `ERR_VISION_UPSTREAM` | 502 | KI-Dienst nicht erreichbar oder Fehler vom Anbieter |
 | `ERR_VISION_RESPONSE` | 502 | KI-Antwort war kein gültiges JSON-Objekt |

@@ -1,5 +1,6 @@
 """FastAPI-App-Fabrik für Roomr."""
 import json
+import logging
 import math
 import os
 import re
@@ -14,7 +15,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.core.auth import verify_token
+from app.core.auth import missing_login_config, verify_token
+from app.core.errors import AuthConfigError, VisionConfigError
 from app.core.uploads import ALLOWED_IMAGE_EXTS
 from app.routers import auth, health, rooms
 from app.settings import settings
@@ -49,6 +51,9 @@ class ImageOnlyStaticFiles(StaticFiles):
             return PlainTextResponse("Nicht angemeldet — Token fehlt", status_code=401)
         try:
             verify_token(token)
+        except AuthConfigError as e:
+            # ohne Geheimnis nie ausliefern; Meldung nennt nur Variablennamen
+            return PlainTextResponse(str(e), status_code=500)
         except pyjwt.PyJWTError:
             return PlainTextResponse("Ungültiges oder abgelaufenes Token", status_code=401)
         return await super().get_response(path, scope)
@@ -64,6 +69,12 @@ async def lifespan(app: FastAPI):
     os.makedirs(settings.upload_dir, exist_ok=True)
     from app.db import init_db
     init_db()  # legt Tabellen an, wenn Datenbank neu/leer ist
+    fehlt = missing_login_config()
+    if fehlt:
+        # kein Abbruch: nur die Anmeldung braucht die Werte, der Rest startet weiter
+        logging.getLogger("roomr").warning(
+            "Anmeldung nicht möglich, es fehlen: %s. Anfragen zur Anmeldung antworten mit 500 ERR_AUTH_CONFIG.",
+            "; ".join(fehlt))
     yield
 
 
@@ -106,10 +117,16 @@ async def vision_upstream_error_handler(request: Request, exc: httpx.HTTPError):
     return JSONResponse(status_code=502, content={"error": {"code": "ERR_VISION_UPSTREAM", "message": f"KI-Dienst nicht erreichbar: {detail}", "details": {}}})
 
 
-@app.exception_handler(RuntimeError)
-async def vision_config_error_handler(request: Request, exc: RuntimeError):
-    # z.B. KI-Key, -URL oder -Modell nicht konfiguriert (ROOMR_AI_*)
+@app.exception_handler(VisionConfigError)
+async def vision_config_error_handler(request: Request, exc: VisionConfigError):
+    # KI-Key, -URL oder -Modell nicht konfiguriert (ROOMR_AI_*); andere RuntimeErrors -> ERR_INTERNAL
     return JSONResponse(status_code=502, content={"error": {"code": "ERR_VISION_CONFIG", "message": str(exc), "details": {}}})
+
+
+@app.exception_handler(AuthConfigError)
+async def auth_config_error_handler(request: Request, exc: AuthConfigError):
+    # Anmelde-Konfiguration fehlt (Server-Fehler, kein Dienst dahinter -> 500). Nur Variablennamen.
+    return JSONResponse(status_code=500, content={"error": {"code": "ERR_AUTH_CONFIG", "message": str(exc), "details": {}}})
 
 
 @app.exception_handler(json.JSONDecodeError)
