@@ -1,0 +1,1990 @@
+
+<!doctype html>
+<html lang="en">
+
+<head>
+    <title>Code coverage report for src/screens/RoomDetailScreen.tsx</title>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="../../prettify.css" />
+    <link rel="stylesheet" href="../../base.css" />
+    <link rel="shortcut icon" type="image/x-icon" href="../../favicon.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <style type='text/css'>
+        .coverage-summary .sorter {
+            background-image: url(../../sort-arrow-sprite.png);
+        }
+    </style>
+</head>
+    
+<body>
+<div class='wrapper'>
+    <div class='pad1'>
+        <h1><a href="../../index.html">All files</a> / <a href="index.html">src/screens</a> RoomDetailScreen.tsx</h1>
+        <div class='clearfix'>
+            
+            <div class='fl pad1y space-right2'>
+                <span class="strong">47.03% </span>
+                <span class="quiet">Statements</span>
+                <span class='fraction'>103/219</span>
+            </div>
+        
+            
+            <div class='fl pad1y space-right2'>
+                <span class="strong">38.01% </span>
+                <span class="quiet">Branches</span>
+                <span class='fraction'>65/171</span>
+            </div>
+        
+            
+            <div class='fl pad1y space-right2'>
+                <span class="strong">40.47% </span>
+                <span class="quiet">Functions</span>
+                <span class='fraction'>17/42</span>
+            </div>
+        
+            
+            <div class='fl pad1y space-right2'>
+                <span class="strong">50.55% </span>
+                <span class="quiet">Lines</span>
+                <span class='fraction'>91/180</span>
+            </div>
+        
+            
+        </div>
+        <p class="quiet">
+            Press <em>n</em> or <em>j</em> to go to the next uncovered block, <em>b</em>, <em>p</em> or <em>k</em> for the previous block.
+        </p>
+        <template id="filterTemplate">
+            <div class="quiet">
+                Filter:
+                <input type="search" id="fileSearch">
+            </div>
+        </template>
+    </div>
+    <div class='status-line low'></div>
+    <pre><table class="coverage">
+<tr><td class="line-count quiet"><a name='L1'></a><a href='#L1'>1</a>
+<a name='L2'></a><a href='#L2'>2</a>
+<a name='L3'></a><a href='#L3'>3</a>
+<a name='L4'></a><a href='#L4'>4</a>
+<a name='L5'></a><a href='#L5'>5</a>
+<a name='L6'></a><a href='#L6'>6</a>
+<a name='L7'></a><a href='#L7'>7</a>
+<a name='L8'></a><a href='#L8'>8</a>
+<a name='L9'></a><a href='#L9'>9</a>
+<a name='L10'></a><a href='#L10'>10</a>
+<a name='L11'></a><a href='#L11'>11</a>
+<a name='L12'></a><a href='#L12'>12</a>
+<a name='L13'></a><a href='#L13'>13</a>
+<a name='L14'></a><a href='#L14'>14</a>
+<a name='L15'></a><a href='#L15'>15</a>
+<a name='L16'></a><a href='#L16'>16</a>
+<a name='L17'></a><a href='#L17'>17</a>
+<a name='L18'></a><a href='#L18'>18</a>
+<a name='L19'></a><a href='#L19'>19</a>
+<a name='L20'></a><a href='#L20'>20</a>
+<a name='L21'></a><a href='#L21'>21</a>
+<a name='L22'></a><a href='#L22'>22</a>
+<a name='L23'></a><a href='#L23'>23</a>
+<a name='L24'></a><a href='#L24'>24</a>
+<a name='L25'></a><a href='#L25'>25</a>
+<a name='L26'></a><a href='#L26'>26</a>
+<a name='L27'></a><a href='#L27'>27</a>
+<a name='L28'></a><a href='#L28'>28</a>
+<a name='L29'></a><a href='#L29'>29</a>
+<a name='L30'></a><a href='#L30'>30</a>
+<a name='L31'></a><a href='#L31'>31</a>
+<a name='L32'></a><a href='#L32'>32</a>
+<a name='L33'></a><a href='#L33'>33</a>
+<a name='L34'></a><a href='#L34'>34</a>
+<a name='L35'></a><a href='#L35'>35</a>
+<a name='L36'></a><a href='#L36'>36</a>
+<a name='L37'></a><a href='#L37'>37</a>
+<a name='L38'></a><a href='#L38'>38</a>
+<a name='L39'></a><a href='#L39'>39</a>
+<a name='L40'></a><a href='#L40'>40</a>
+<a name='L41'></a><a href='#L41'>41</a>
+<a name='L42'></a><a href='#L42'>42</a>
+<a name='L43'></a><a href='#L43'>43</a>
+<a name='L44'></a><a href='#L44'>44</a>
+<a name='L45'></a><a href='#L45'>45</a>
+<a name='L46'></a><a href='#L46'>46</a>
+<a name='L47'></a><a href='#L47'>47</a>
+<a name='L48'></a><a href='#L48'>48</a>
+<a name='L49'></a><a href='#L49'>49</a>
+<a name='L50'></a><a href='#L50'>50</a>
+<a name='L51'></a><a href='#L51'>51</a>
+<a name='L52'></a><a href='#L52'>52</a>
+<a name='L53'></a><a href='#L53'>53</a>
+<a name='L54'></a><a href='#L54'>54</a>
+<a name='L55'></a><a href='#L55'>55</a>
+<a name='L56'></a><a href='#L56'>56</a>
+<a name='L57'></a><a href='#L57'>57</a>
+<a name='L58'></a><a href='#L58'>58</a>
+<a name='L59'></a><a href='#L59'>59</a>
+<a name='L60'></a><a href='#L60'>60</a>
+<a name='L61'></a><a href='#L61'>61</a>
+<a name='L62'></a><a href='#L62'>62</a>
+<a name='L63'></a><a href='#L63'>63</a>
+<a name='L64'></a><a href='#L64'>64</a>
+<a name='L65'></a><a href='#L65'>65</a>
+<a name='L66'></a><a href='#L66'>66</a>
+<a name='L67'></a><a href='#L67'>67</a>
+<a name='L68'></a><a href='#L68'>68</a>
+<a name='L69'></a><a href='#L69'>69</a>
+<a name='L70'></a><a href='#L70'>70</a>
+<a name='L71'></a><a href='#L71'>71</a>
+<a name='L72'></a><a href='#L72'>72</a>
+<a name='L73'></a><a href='#L73'>73</a>
+<a name='L74'></a><a href='#L74'>74</a>
+<a name='L75'></a><a href='#L75'>75</a>
+<a name='L76'></a><a href='#L76'>76</a>
+<a name='L77'></a><a href='#L77'>77</a>
+<a name='L78'></a><a href='#L78'>78</a>
+<a name='L79'></a><a href='#L79'>79</a>
+<a name='L80'></a><a href='#L80'>80</a>
+<a name='L81'></a><a href='#L81'>81</a>
+<a name='L82'></a><a href='#L82'>82</a>
+<a name='L83'></a><a href='#L83'>83</a>
+<a name='L84'></a><a href='#L84'>84</a>
+<a name='L85'></a><a href='#L85'>85</a>
+<a name='L86'></a><a href='#L86'>86</a>
+<a name='L87'></a><a href='#L87'>87</a>
+<a name='L88'></a><a href='#L88'>88</a>
+<a name='L89'></a><a href='#L89'>89</a>
+<a name='L90'></a><a href='#L90'>90</a>
+<a name='L91'></a><a href='#L91'>91</a>
+<a name='L92'></a><a href='#L92'>92</a>
+<a name='L93'></a><a href='#L93'>93</a>
+<a name='L94'></a><a href='#L94'>94</a>
+<a name='L95'></a><a href='#L95'>95</a>
+<a name='L96'></a><a href='#L96'>96</a>
+<a name='L97'></a><a href='#L97'>97</a>
+<a name='L98'></a><a href='#L98'>98</a>
+<a name='L99'></a><a href='#L99'>99</a>
+<a name='L100'></a><a href='#L100'>100</a>
+<a name='L101'></a><a href='#L101'>101</a>
+<a name='L102'></a><a href='#L102'>102</a>
+<a name='L103'></a><a href='#L103'>103</a>
+<a name='L104'></a><a href='#L104'>104</a>
+<a name='L105'></a><a href='#L105'>105</a>
+<a name='L106'></a><a href='#L106'>106</a>
+<a name='L107'></a><a href='#L107'>107</a>
+<a name='L108'></a><a href='#L108'>108</a>
+<a name='L109'></a><a href='#L109'>109</a>
+<a name='L110'></a><a href='#L110'>110</a>
+<a name='L111'></a><a href='#L111'>111</a>
+<a name='L112'></a><a href='#L112'>112</a>
+<a name='L113'></a><a href='#L113'>113</a>
+<a name='L114'></a><a href='#L114'>114</a>
+<a name='L115'></a><a href='#L115'>115</a>
+<a name='L116'></a><a href='#L116'>116</a>
+<a name='L117'></a><a href='#L117'>117</a>
+<a name='L118'></a><a href='#L118'>118</a>
+<a name='L119'></a><a href='#L119'>119</a>
+<a name='L120'></a><a href='#L120'>120</a>
+<a name='L121'></a><a href='#L121'>121</a>
+<a name='L122'></a><a href='#L122'>122</a>
+<a name='L123'></a><a href='#L123'>123</a>
+<a name='L124'></a><a href='#L124'>124</a>
+<a name='L125'></a><a href='#L125'>125</a>
+<a name='L126'></a><a href='#L126'>126</a>
+<a name='L127'></a><a href='#L127'>127</a>
+<a name='L128'></a><a href='#L128'>128</a>
+<a name='L129'></a><a href='#L129'>129</a>
+<a name='L130'></a><a href='#L130'>130</a>
+<a name='L131'></a><a href='#L131'>131</a>
+<a name='L132'></a><a href='#L132'>132</a>
+<a name='L133'></a><a href='#L133'>133</a>
+<a name='L134'></a><a href='#L134'>134</a>
+<a name='L135'></a><a href='#L135'>135</a>
+<a name='L136'></a><a href='#L136'>136</a>
+<a name='L137'></a><a href='#L137'>137</a>
+<a name='L138'></a><a href='#L138'>138</a>
+<a name='L139'></a><a href='#L139'>139</a>
+<a name='L140'></a><a href='#L140'>140</a>
+<a name='L141'></a><a href='#L141'>141</a>
+<a name='L142'></a><a href='#L142'>142</a>
+<a name='L143'></a><a href='#L143'>143</a>
+<a name='L144'></a><a href='#L144'>144</a>
+<a name='L145'></a><a href='#L145'>145</a>
+<a name='L146'></a><a href='#L146'>146</a>
+<a name='L147'></a><a href='#L147'>147</a>
+<a name='L148'></a><a href='#L148'>148</a>
+<a name='L149'></a><a href='#L149'>149</a>
+<a name='L150'></a><a href='#L150'>150</a>
+<a name='L151'></a><a href='#L151'>151</a>
+<a name='L152'></a><a href='#L152'>152</a>
+<a name='L153'></a><a href='#L153'>153</a>
+<a name='L154'></a><a href='#L154'>154</a>
+<a name='L155'></a><a href='#L155'>155</a>
+<a name='L156'></a><a href='#L156'>156</a>
+<a name='L157'></a><a href='#L157'>157</a>
+<a name='L158'></a><a href='#L158'>158</a>
+<a name='L159'></a><a href='#L159'>159</a>
+<a name='L160'></a><a href='#L160'>160</a>
+<a name='L161'></a><a href='#L161'>161</a>
+<a name='L162'></a><a href='#L162'>162</a>
+<a name='L163'></a><a href='#L163'>163</a>
+<a name='L164'></a><a href='#L164'>164</a>
+<a name='L165'></a><a href='#L165'>165</a>
+<a name='L166'></a><a href='#L166'>166</a>
+<a name='L167'></a><a href='#L167'>167</a>
+<a name='L168'></a><a href='#L168'>168</a>
+<a name='L169'></a><a href='#L169'>169</a>
+<a name='L170'></a><a href='#L170'>170</a>
+<a name='L171'></a><a href='#L171'>171</a>
+<a name='L172'></a><a href='#L172'>172</a>
+<a name='L173'></a><a href='#L173'>173</a>
+<a name='L174'></a><a href='#L174'>174</a>
+<a name='L175'></a><a href='#L175'>175</a>
+<a name='L176'></a><a href='#L176'>176</a>
+<a name='L177'></a><a href='#L177'>177</a>
+<a name='L178'></a><a href='#L178'>178</a>
+<a name='L179'></a><a href='#L179'>179</a>
+<a name='L180'></a><a href='#L180'>180</a>
+<a name='L181'></a><a href='#L181'>181</a>
+<a name='L182'></a><a href='#L182'>182</a>
+<a name='L183'></a><a href='#L183'>183</a>
+<a name='L184'></a><a href='#L184'>184</a>
+<a name='L185'></a><a href='#L185'>185</a>
+<a name='L186'></a><a href='#L186'>186</a>
+<a name='L187'></a><a href='#L187'>187</a>
+<a name='L188'></a><a href='#L188'>188</a>
+<a name='L189'></a><a href='#L189'>189</a>
+<a name='L190'></a><a href='#L190'>190</a>
+<a name='L191'></a><a href='#L191'>191</a>
+<a name='L192'></a><a href='#L192'>192</a>
+<a name='L193'></a><a href='#L193'>193</a>
+<a name='L194'></a><a href='#L194'>194</a>
+<a name='L195'></a><a href='#L195'>195</a>
+<a name='L196'></a><a href='#L196'>196</a>
+<a name='L197'></a><a href='#L197'>197</a>
+<a name='L198'></a><a href='#L198'>198</a>
+<a name='L199'></a><a href='#L199'>199</a>
+<a name='L200'></a><a href='#L200'>200</a>
+<a name='L201'></a><a href='#L201'>201</a>
+<a name='L202'></a><a href='#L202'>202</a>
+<a name='L203'></a><a href='#L203'>203</a>
+<a name='L204'></a><a href='#L204'>204</a>
+<a name='L205'></a><a href='#L205'>205</a>
+<a name='L206'></a><a href='#L206'>206</a>
+<a name='L207'></a><a href='#L207'>207</a>
+<a name='L208'></a><a href='#L208'>208</a>
+<a name='L209'></a><a href='#L209'>209</a>
+<a name='L210'></a><a href='#L210'>210</a>
+<a name='L211'></a><a href='#L211'>211</a>
+<a name='L212'></a><a href='#L212'>212</a>
+<a name='L213'></a><a href='#L213'>213</a>
+<a name='L214'></a><a href='#L214'>214</a>
+<a name='L215'></a><a href='#L215'>215</a>
+<a name='L216'></a><a href='#L216'>216</a>
+<a name='L217'></a><a href='#L217'>217</a>
+<a name='L218'></a><a href='#L218'>218</a>
+<a name='L219'></a><a href='#L219'>219</a>
+<a name='L220'></a><a href='#L220'>220</a>
+<a name='L221'></a><a href='#L221'>221</a>
+<a name='L222'></a><a href='#L222'>222</a>
+<a name='L223'></a><a href='#L223'>223</a>
+<a name='L224'></a><a href='#L224'>224</a>
+<a name='L225'></a><a href='#L225'>225</a>
+<a name='L226'></a><a href='#L226'>226</a>
+<a name='L227'></a><a href='#L227'>227</a>
+<a name='L228'></a><a href='#L228'>228</a>
+<a name='L229'></a><a href='#L229'>229</a>
+<a name='L230'></a><a href='#L230'>230</a>
+<a name='L231'></a><a href='#L231'>231</a>
+<a name='L232'></a><a href='#L232'>232</a>
+<a name='L233'></a><a href='#L233'>233</a>
+<a name='L234'></a><a href='#L234'>234</a>
+<a name='L235'></a><a href='#L235'>235</a>
+<a name='L236'></a><a href='#L236'>236</a>
+<a name='L237'></a><a href='#L237'>237</a>
+<a name='L238'></a><a href='#L238'>238</a>
+<a name='L239'></a><a href='#L239'>239</a>
+<a name='L240'></a><a href='#L240'>240</a>
+<a name='L241'></a><a href='#L241'>241</a>
+<a name='L242'></a><a href='#L242'>242</a>
+<a name='L243'></a><a href='#L243'>243</a>
+<a name='L244'></a><a href='#L244'>244</a>
+<a name='L245'></a><a href='#L245'>245</a>
+<a name='L246'></a><a href='#L246'>246</a>
+<a name='L247'></a><a href='#L247'>247</a>
+<a name='L248'></a><a href='#L248'>248</a>
+<a name='L249'></a><a href='#L249'>249</a>
+<a name='L250'></a><a href='#L250'>250</a>
+<a name='L251'></a><a href='#L251'>251</a>
+<a name='L252'></a><a href='#L252'>252</a>
+<a name='L253'></a><a href='#L253'>253</a>
+<a name='L254'></a><a href='#L254'>254</a>
+<a name='L255'></a><a href='#L255'>255</a>
+<a name='L256'></a><a href='#L256'>256</a>
+<a name='L257'></a><a href='#L257'>257</a>
+<a name='L258'></a><a href='#L258'>258</a>
+<a name='L259'></a><a href='#L259'>259</a>
+<a name='L260'></a><a href='#L260'>260</a>
+<a name='L261'></a><a href='#L261'>261</a>
+<a name='L262'></a><a href='#L262'>262</a>
+<a name='L263'></a><a href='#L263'>263</a>
+<a name='L264'></a><a href='#L264'>264</a>
+<a name='L265'></a><a href='#L265'>265</a>
+<a name='L266'></a><a href='#L266'>266</a>
+<a name='L267'></a><a href='#L267'>267</a>
+<a name='L268'></a><a href='#L268'>268</a>
+<a name='L269'></a><a href='#L269'>269</a>
+<a name='L270'></a><a href='#L270'>270</a>
+<a name='L271'></a><a href='#L271'>271</a>
+<a name='L272'></a><a href='#L272'>272</a>
+<a name='L273'></a><a href='#L273'>273</a>
+<a name='L274'></a><a href='#L274'>274</a>
+<a name='L275'></a><a href='#L275'>275</a>
+<a name='L276'></a><a href='#L276'>276</a>
+<a name='L277'></a><a href='#L277'>277</a>
+<a name='L278'></a><a href='#L278'>278</a>
+<a name='L279'></a><a href='#L279'>279</a>
+<a name='L280'></a><a href='#L280'>280</a>
+<a name='L281'></a><a href='#L281'>281</a>
+<a name='L282'></a><a href='#L282'>282</a>
+<a name='L283'></a><a href='#L283'>283</a>
+<a name='L284'></a><a href='#L284'>284</a>
+<a name='L285'></a><a href='#L285'>285</a>
+<a name='L286'></a><a href='#L286'>286</a>
+<a name='L287'></a><a href='#L287'>287</a>
+<a name='L288'></a><a href='#L288'>288</a>
+<a name='L289'></a><a href='#L289'>289</a>
+<a name='L290'></a><a href='#L290'>290</a>
+<a name='L291'></a><a href='#L291'>291</a>
+<a name='L292'></a><a href='#L292'>292</a>
+<a name='L293'></a><a href='#L293'>293</a>
+<a name='L294'></a><a href='#L294'>294</a>
+<a name='L295'></a><a href='#L295'>295</a>
+<a name='L296'></a><a href='#L296'>296</a>
+<a name='L297'></a><a href='#L297'>297</a>
+<a name='L298'></a><a href='#L298'>298</a>
+<a name='L299'></a><a href='#L299'>299</a>
+<a name='L300'></a><a href='#L300'>300</a>
+<a name='L301'></a><a href='#L301'>301</a>
+<a name='L302'></a><a href='#L302'>302</a>
+<a name='L303'></a><a href='#L303'>303</a>
+<a name='L304'></a><a href='#L304'>304</a>
+<a name='L305'></a><a href='#L305'>305</a>
+<a name='L306'></a><a href='#L306'>306</a>
+<a name='L307'></a><a href='#L307'>307</a>
+<a name='L308'></a><a href='#L308'>308</a>
+<a name='L309'></a><a href='#L309'>309</a>
+<a name='L310'></a><a href='#L310'>310</a>
+<a name='L311'></a><a href='#L311'>311</a>
+<a name='L312'></a><a href='#L312'>312</a>
+<a name='L313'></a><a href='#L313'>313</a>
+<a name='L314'></a><a href='#L314'>314</a>
+<a name='L315'></a><a href='#L315'>315</a>
+<a name='L316'></a><a href='#L316'>316</a>
+<a name='L317'></a><a href='#L317'>317</a>
+<a name='L318'></a><a href='#L318'>318</a>
+<a name='L319'></a><a href='#L319'>319</a>
+<a name='L320'></a><a href='#L320'>320</a>
+<a name='L321'></a><a href='#L321'>321</a>
+<a name='L322'></a><a href='#L322'>322</a>
+<a name='L323'></a><a href='#L323'>323</a>
+<a name='L324'></a><a href='#L324'>324</a>
+<a name='L325'></a><a href='#L325'>325</a>
+<a name='L326'></a><a href='#L326'>326</a>
+<a name='L327'></a><a href='#L327'>327</a>
+<a name='L328'></a><a href='#L328'>328</a>
+<a name='L329'></a><a href='#L329'>329</a>
+<a name='L330'></a><a href='#L330'>330</a>
+<a name='L331'></a><a href='#L331'>331</a>
+<a name='L332'></a><a href='#L332'>332</a>
+<a name='L333'></a><a href='#L333'>333</a>
+<a name='L334'></a><a href='#L334'>334</a>
+<a name='L335'></a><a href='#L335'>335</a>
+<a name='L336'></a><a href='#L336'>336</a>
+<a name='L337'></a><a href='#L337'>337</a>
+<a name='L338'></a><a href='#L338'>338</a>
+<a name='L339'></a><a href='#L339'>339</a>
+<a name='L340'></a><a href='#L340'>340</a>
+<a name='L341'></a><a href='#L341'>341</a>
+<a name='L342'></a><a href='#L342'>342</a>
+<a name='L343'></a><a href='#L343'>343</a>
+<a name='L344'></a><a href='#L344'>344</a>
+<a name='L345'></a><a href='#L345'>345</a>
+<a name='L346'></a><a href='#L346'>346</a>
+<a name='L347'></a><a href='#L347'>347</a>
+<a name='L348'></a><a href='#L348'>348</a>
+<a name='L349'></a><a href='#L349'>349</a>
+<a name='L350'></a><a href='#L350'>350</a>
+<a name='L351'></a><a href='#L351'>351</a>
+<a name='L352'></a><a href='#L352'>352</a>
+<a name='L353'></a><a href='#L353'>353</a>
+<a name='L354'></a><a href='#L354'>354</a>
+<a name='L355'></a><a href='#L355'>355</a>
+<a name='L356'></a><a href='#L356'>356</a>
+<a name='L357'></a><a href='#L357'>357</a>
+<a name='L358'></a><a href='#L358'>358</a>
+<a name='L359'></a><a href='#L359'>359</a>
+<a name='L360'></a><a href='#L360'>360</a>
+<a name='L361'></a><a href='#L361'>361</a>
+<a name='L362'></a><a href='#L362'>362</a>
+<a name='L363'></a><a href='#L363'>363</a>
+<a name='L364'></a><a href='#L364'>364</a>
+<a name='L365'></a><a href='#L365'>365</a>
+<a name='L366'></a><a href='#L366'>366</a>
+<a name='L367'></a><a href='#L367'>367</a>
+<a name='L368'></a><a href='#L368'>368</a>
+<a name='L369'></a><a href='#L369'>369</a>
+<a name='L370'></a><a href='#L370'>370</a>
+<a name='L371'></a><a href='#L371'>371</a>
+<a name='L372'></a><a href='#L372'>372</a>
+<a name='L373'></a><a href='#L373'>373</a>
+<a name='L374'></a><a href='#L374'>374</a>
+<a name='L375'></a><a href='#L375'>375</a>
+<a name='L376'></a><a href='#L376'>376</a>
+<a name='L377'></a><a href='#L377'>377</a>
+<a name='L378'></a><a href='#L378'>378</a>
+<a name='L379'></a><a href='#L379'>379</a>
+<a name='L380'></a><a href='#L380'>380</a>
+<a name='L381'></a><a href='#L381'>381</a>
+<a name='L382'></a><a href='#L382'>382</a>
+<a name='L383'></a><a href='#L383'>383</a>
+<a name='L384'></a><a href='#L384'>384</a>
+<a name='L385'></a><a href='#L385'>385</a>
+<a name='L386'></a><a href='#L386'>386</a>
+<a name='L387'></a><a href='#L387'>387</a>
+<a name='L388'></a><a href='#L388'>388</a>
+<a name='L389'></a><a href='#L389'>389</a>
+<a name='L390'></a><a href='#L390'>390</a>
+<a name='L391'></a><a href='#L391'>391</a>
+<a name='L392'></a><a href='#L392'>392</a>
+<a name='L393'></a><a href='#L393'>393</a>
+<a name='L394'></a><a href='#L394'>394</a>
+<a name='L395'></a><a href='#L395'>395</a>
+<a name='L396'></a><a href='#L396'>396</a>
+<a name='L397'></a><a href='#L397'>397</a>
+<a name='L398'></a><a href='#L398'>398</a>
+<a name='L399'></a><a href='#L399'>399</a>
+<a name='L400'></a><a href='#L400'>400</a>
+<a name='L401'></a><a href='#L401'>401</a>
+<a name='L402'></a><a href='#L402'>402</a>
+<a name='L403'></a><a href='#L403'>403</a>
+<a name='L404'></a><a href='#L404'>404</a>
+<a name='L405'></a><a href='#L405'>405</a>
+<a name='L406'></a><a href='#L406'>406</a>
+<a name='L407'></a><a href='#L407'>407</a>
+<a name='L408'></a><a href='#L408'>408</a>
+<a name='L409'></a><a href='#L409'>409</a>
+<a name='L410'></a><a href='#L410'>410</a>
+<a name='L411'></a><a href='#L411'>411</a>
+<a name='L412'></a><a href='#L412'>412</a>
+<a name='L413'></a><a href='#L413'>413</a>
+<a name='L414'></a><a href='#L414'>414</a>
+<a name='L415'></a><a href='#L415'>415</a>
+<a name='L416'></a><a href='#L416'>416</a>
+<a name='L417'></a><a href='#L417'>417</a>
+<a name='L418'></a><a href='#L418'>418</a>
+<a name='L419'></a><a href='#L419'>419</a>
+<a name='L420'></a><a href='#L420'>420</a>
+<a name='L421'></a><a href='#L421'>421</a>
+<a name='L422'></a><a href='#L422'>422</a>
+<a name='L423'></a><a href='#L423'>423</a>
+<a name='L424'></a><a href='#L424'>424</a>
+<a name='L425'></a><a href='#L425'>425</a>
+<a name='L426'></a><a href='#L426'>426</a>
+<a name='L427'></a><a href='#L427'>427</a>
+<a name='L428'></a><a href='#L428'>428</a>
+<a name='L429'></a><a href='#L429'>429</a>
+<a name='L430'></a><a href='#L430'>430</a>
+<a name='L431'></a><a href='#L431'>431</a>
+<a name='L432'></a><a href='#L432'>432</a>
+<a name='L433'></a><a href='#L433'>433</a>
+<a name='L434'></a><a href='#L434'>434</a>
+<a name='L435'></a><a href='#L435'>435</a>
+<a name='L436'></a><a href='#L436'>436</a>
+<a name='L437'></a><a href='#L437'>437</a>
+<a name='L438'></a><a href='#L438'>438</a>
+<a name='L439'></a><a href='#L439'>439</a>
+<a name='L440'></a><a href='#L440'>440</a>
+<a name='L441'></a><a href='#L441'>441</a>
+<a name='L442'></a><a href='#L442'>442</a>
+<a name='L443'></a><a href='#L443'>443</a>
+<a name='L444'></a><a href='#L444'>444</a>
+<a name='L445'></a><a href='#L445'>445</a>
+<a name='L446'></a><a href='#L446'>446</a>
+<a name='L447'></a><a href='#L447'>447</a>
+<a name='L448'></a><a href='#L448'>448</a>
+<a name='L449'></a><a href='#L449'>449</a>
+<a name='L450'></a><a href='#L450'>450</a>
+<a name='L451'></a><a href='#L451'>451</a>
+<a name='L452'></a><a href='#L452'>452</a>
+<a name='L453'></a><a href='#L453'>453</a>
+<a name='L454'></a><a href='#L454'>454</a>
+<a name='L455'></a><a href='#L455'>455</a>
+<a name='L456'></a><a href='#L456'>456</a>
+<a name='L457'></a><a href='#L457'>457</a>
+<a name='L458'></a><a href='#L458'>458</a>
+<a name='L459'></a><a href='#L459'>459</a>
+<a name='L460'></a><a href='#L460'>460</a>
+<a name='L461'></a><a href='#L461'>461</a>
+<a name='L462'></a><a href='#L462'>462</a>
+<a name='L463'></a><a href='#L463'>463</a>
+<a name='L464'></a><a href='#L464'>464</a>
+<a name='L465'></a><a href='#L465'>465</a>
+<a name='L466'></a><a href='#L466'>466</a>
+<a name='L467'></a><a href='#L467'>467</a>
+<a name='L468'></a><a href='#L468'>468</a>
+<a name='L469'></a><a href='#L469'>469</a>
+<a name='L470'></a><a href='#L470'>470</a>
+<a name='L471'></a><a href='#L471'>471</a>
+<a name='L472'></a><a href='#L472'>472</a>
+<a name='L473'></a><a href='#L473'>473</a>
+<a name='L474'></a><a href='#L474'>474</a>
+<a name='L475'></a><a href='#L475'>475</a>
+<a name='L476'></a><a href='#L476'>476</a>
+<a name='L477'></a><a href='#L477'>477</a>
+<a name='L478'></a><a href='#L478'>478</a>
+<a name='L479'></a><a href='#L479'>479</a>
+<a name='L480'></a><a href='#L480'>480</a>
+<a name='L481'></a><a href='#L481'>481</a>
+<a name='L482'></a><a href='#L482'>482</a>
+<a name='L483'></a><a href='#L483'>483</a>
+<a name='L484'></a><a href='#L484'>484</a>
+<a name='L485'></a><a href='#L485'>485</a>
+<a name='L486'></a><a href='#L486'>486</a>
+<a name='L487'></a><a href='#L487'>487</a>
+<a name='L488'></a><a href='#L488'>488</a>
+<a name='L489'></a><a href='#L489'>489</a>
+<a name='L490'></a><a href='#L490'>490</a>
+<a name='L491'></a><a href='#L491'>491</a>
+<a name='L492'></a><a href='#L492'>492</a>
+<a name='L493'></a><a href='#L493'>493</a>
+<a name='L494'></a><a href='#L494'>494</a>
+<a name='L495'></a><a href='#L495'>495</a>
+<a name='L496'></a><a href='#L496'>496</a>
+<a name='L497'></a><a href='#L497'>497</a>
+<a name='L498'></a><a href='#L498'>498</a>
+<a name='L499'></a><a href='#L499'>499</a>
+<a name='L500'></a><a href='#L500'>500</a>
+<a name='L501'></a><a href='#L501'>501</a>
+<a name='L502'></a><a href='#L502'>502</a>
+<a name='L503'></a><a href='#L503'>503</a>
+<a name='L504'></a><a href='#L504'>504</a>
+<a name='L505'></a><a href='#L505'>505</a>
+<a name='L506'></a><a href='#L506'>506</a>
+<a name='L507'></a><a href='#L507'>507</a>
+<a name='L508'></a><a href='#L508'>508</a>
+<a name='L509'></a><a href='#L509'>509</a>
+<a name='L510'></a><a href='#L510'>510</a>
+<a name='L511'></a><a href='#L511'>511</a>
+<a name='L512'></a><a href='#L512'>512</a>
+<a name='L513'></a><a href='#L513'>513</a>
+<a name='L514'></a><a href='#L514'>514</a>
+<a name='L515'></a><a href='#L515'>515</a>
+<a name='L516'></a><a href='#L516'>516</a>
+<a name='L517'></a><a href='#L517'>517</a>
+<a name='L518'></a><a href='#L518'>518</a>
+<a name='L519'></a><a href='#L519'>519</a>
+<a name='L520'></a><a href='#L520'>520</a>
+<a name='L521'></a><a href='#L521'>521</a>
+<a name='L522'></a><a href='#L522'>522</a>
+<a name='L523'></a><a href='#L523'>523</a>
+<a name='L524'></a><a href='#L524'>524</a>
+<a name='L525'></a><a href='#L525'>525</a>
+<a name='L526'></a><a href='#L526'>526</a>
+<a name='L527'></a><a href='#L527'>527</a>
+<a name='L528'></a><a href='#L528'>528</a>
+<a name='L529'></a><a href='#L529'>529</a>
+<a name='L530'></a><a href='#L530'>530</a>
+<a name='L531'></a><a href='#L531'>531</a>
+<a name='L532'></a><a href='#L532'>532</a>
+<a name='L533'></a><a href='#L533'>533</a>
+<a name='L534'></a><a href='#L534'>534</a>
+<a name='L535'></a><a href='#L535'>535</a>
+<a name='L536'></a><a href='#L536'>536</a>
+<a name='L537'></a><a href='#L537'>537</a>
+<a name='L538'></a><a href='#L538'>538</a>
+<a name='L539'></a><a href='#L539'>539</a>
+<a name='L540'></a><a href='#L540'>540</a>
+<a name='L541'></a><a href='#L541'>541</a>
+<a name='L542'></a><a href='#L542'>542</a>
+<a name='L543'></a><a href='#L543'>543</a>
+<a name='L544'></a><a href='#L544'>544</a>
+<a name='L545'></a><a href='#L545'>545</a>
+<a name='L546'></a><a href='#L546'>546</a>
+<a name='L547'></a><a href='#L547'>547</a>
+<a name='L548'></a><a href='#L548'>548</a>
+<a name='L549'></a><a href='#L549'>549</a>
+<a name='L550'></a><a href='#L550'>550</a>
+<a name='L551'></a><a href='#L551'>551</a>
+<a name='L552'></a><a href='#L552'>552</a>
+<a name='L553'></a><a href='#L553'>553</a>
+<a name='L554'></a><a href='#L554'>554</a>
+<a name='L555'></a><a href='#L555'>555</a>
+<a name='L556'></a><a href='#L556'>556</a>
+<a name='L557'></a><a href='#L557'>557</a>
+<a name='L558'></a><a href='#L558'>558</a>
+<a name='L559'></a><a href='#L559'>559</a>
+<a name='L560'></a><a href='#L560'>560</a>
+<a name='L561'></a><a href='#L561'>561</a>
+<a name='L562'></a><a href='#L562'>562</a>
+<a name='L563'></a><a href='#L563'>563</a>
+<a name='L564'></a><a href='#L564'>564</a>
+<a name='L565'></a><a href='#L565'>565</a>
+<a name='L566'></a><a href='#L566'>566</a>
+<a name='L567'></a><a href='#L567'>567</a>
+<a name='L568'></a><a href='#L568'>568</a>
+<a name='L569'></a><a href='#L569'>569</a>
+<a name='L570'></a><a href='#L570'>570</a>
+<a name='L571'></a><a href='#L571'>571</a>
+<a name='L572'></a><a href='#L572'>572</a>
+<a name='L573'></a><a href='#L573'>573</a>
+<a name='L574'></a><a href='#L574'>574</a>
+<a name='L575'></a><a href='#L575'>575</a>
+<a name='L576'></a><a href='#L576'>576</a>
+<a name='L577'></a><a href='#L577'>577</a>
+<a name='L578'></a><a href='#L578'>578</a>
+<a name='L579'></a><a href='#L579'>579</a>
+<a name='L580'></a><a href='#L580'>580</a>
+<a name='L581'></a><a href='#L581'>581</a>
+<a name='L582'></a><a href='#L582'>582</a>
+<a name='L583'></a><a href='#L583'>583</a>
+<a name='L584'></a><a href='#L584'>584</a>
+<a name='L585'></a><a href='#L585'>585</a>
+<a name='L586'></a><a href='#L586'>586</a>
+<a name='L587'></a><a href='#L587'>587</a>
+<a name='L588'></a><a href='#L588'>588</a>
+<a name='L589'></a><a href='#L589'>589</a>
+<a name='L590'></a><a href='#L590'>590</a>
+<a name='L591'></a><a href='#L591'>591</a>
+<a name='L592'></a><a href='#L592'>592</a>
+<a name='L593'></a><a href='#L593'>593</a>
+<a name='L594'></a><a href='#L594'>594</a>
+<a name='L595'></a><a href='#L595'>595</a>
+<a name='L596'></a><a href='#L596'>596</a>
+<a name='L597'></a><a href='#L597'>597</a>
+<a name='L598'></a><a href='#L598'>598</a>
+<a name='L599'></a><a href='#L599'>599</a>
+<a name='L600'></a><a href='#L600'>600</a>
+<a name='L601'></a><a href='#L601'>601</a>
+<a name='L602'></a><a href='#L602'>602</a>
+<a name='L603'></a><a href='#L603'>603</a>
+<a name='L604'></a><a href='#L604'>604</a>
+<a name='L605'></a><a href='#L605'>605</a>
+<a name='L606'></a><a href='#L606'>606</a>
+<a name='L607'></a><a href='#L607'>607</a>
+<a name='L608'></a><a href='#L608'>608</a>
+<a name='L609'></a><a href='#L609'>609</a>
+<a name='L610'></a><a href='#L610'>610</a>
+<a name='L611'></a><a href='#L611'>611</a>
+<a name='L612'></a><a href='#L612'>612</a>
+<a name='L613'></a><a href='#L613'>613</a>
+<a name='L614'></a><a href='#L614'>614</a>
+<a name='L615'></a><a href='#L615'>615</a>
+<a name='L616'></a><a href='#L616'>616</a>
+<a name='L617'></a><a href='#L617'>617</a>
+<a name='L618'></a><a href='#L618'>618</a>
+<a name='L619'></a><a href='#L619'>619</a>
+<a name='L620'></a><a href='#L620'>620</a>
+<a name='L621'></a><a href='#L621'>621</a>
+<a name='L622'></a><a href='#L622'>622</a>
+<a name='L623'></a><a href='#L623'>623</a>
+<a name='L624'></a><a href='#L624'>624</a>
+<a name='L625'></a><a href='#L625'>625</a>
+<a name='L626'></a><a href='#L626'>626</a>
+<a name='L627'></a><a href='#L627'>627</a>
+<a name='L628'></a><a href='#L628'>628</a>
+<a name='L629'></a><a href='#L629'>629</a>
+<a name='L630'></a><a href='#L630'>630</a>
+<a name='L631'></a><a href='#L631'>631</a>
+<a name='L632'></a><a href='#L632'>632</a>
+<a name='L633'></a><a href='#L633'>633</a>
+<a name='L634'></a><a href='#L634'>634</a>
+<a name='L635'></a><a href='#L635'>635</a>
+<a name='L636'></a><a href='#L636'>636</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">8x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">16x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">45x</span>
+<span class="cline-any cline-yes">45x</span>
+<span class="cline-any cline-yes">45x</span>
+<span class="cline-any cline-yes">45x</span>
+<span class="cline-any cline-yes">45x</span>
+<span class="cline-any cline-yes">45x</span>
+<span class="cline-any cline-yes">45x</span>
+<span class="cline-any cline-yes">45x</span>
+<span class="cline-any cline-yes">45x</span>
+<span class="cline-any cline-yes">45x</span>
+<span class="cline-any cline-yes">45x</span>
+<span class="cline-any cline-yes">45x</span>
+<span class="cline-any cline-yes">45x</span>
+<span class="cline-any cline-yes">45x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">45x</span>
+<span class="cline-any cline-yes">45x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">45x</span>
+<span class="cline-any cline-yes">45x</span>
+<span class="cline-any cline-yes">45x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">45x</span>
+<span class="cline-any cline-yes">45x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">6x</span>
+<span class="cline-any cline-yes">6x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">45x</span>
+<span class="cline-any cline-yes">45x</span>
+<span class="cline-any cline-yes">45x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">45x</span>
+<span class="cline-any cline-yes">45x</span>
+<span class="cline-any cline-yes">45x</span>
+<span class="cline-any cline-yes">45x</span>
+<span class="cline-any cline-yes">45x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">7x</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">45x</span>
+<span class="cline-any cline-yes">14x</span>
+<span class="cline-any cline-yes">7x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">45x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">5x</span>
+<span class="cline-any cline-yes">5x</span>
+<span class="cline-any cline-yes">5x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">45x</span>
+<span class="cline-any cline-yes">11x</span>
+<span class="cline-any cline-yes">11x</span>
+<span class="cline-any cline-yes">11x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">11x</span>
+<span class="cline-any cline-yes">11x</span>
+<span class="cline-any cline-yes">11x</span>
+<span class="cline-any cline-yes">11x</span>
+<span class="cline-any cline-yes">11x</span>
+<span class="cline-any cline-yes">11x</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">45x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">4x</span>
+<span class="cline-any cline-yes">4x</span>
+<span class="cline-any cline-yes">4x</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">45x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">38x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">38x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">38x</span>
+<span class="cline-any cline-yes">38x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">16x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">22x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">110x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">38x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">228x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">5x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">// RaumDetail: geführter Assistent (Fotos -&gt; Eich/Maße -&gt; Digitalisieren -&gt; Objekt bearbeiten -&gt; Optimieren -&gt; Bewerten)
+/* eslint-disable */
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { View, Text, ScrollView, TouchableOpacity, StyleSheet, TextInput, Image, ActivityIndicator, Modal, Alert } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
+import { getRoom, uploadPhoto, updateRoom, analyzeRoom, suggestLayout, evaluateLayout, addObject, deleteObject, moveObject, patchObject, getAuthToken, RoomDTO, BRIDGE_BASE } from '../api/client';
+import GrundrissEditor from '../components/GrundrissEditor';
+import { colors, spacing, type } from '../theme';
+import type { RoomDetailNavProps } from '../types';
+import type { GrundrissObject } from '../components/GrundrissEditor';
+&nbsp;
+// F3 Maßstab-Presets: bekannte Längen füllen Eich-Felder (nur 'Eigene Länge' bleibt Freitext)
+const EICH_PRESETS: { label: string; cm: number | null; beschreibung: string }[] = [
+  { label: 'Türbreite 80cm', cm: 80, beschreibung: 'Türbreite' },
+  { label: 'Steckdose 8,5cm', cm: 8.5, beschreibung: 'Steckdose' },
+  { label: 'A4 quer 29,7cm', cm: 29.7, beschreibung: 'A4-Blatt quer' },
+  { label: 'Fliese 30cm', cm: 30, beschreibung: 'Fliese' },
+  { label: 'Eigene Länge', cm: null, beschreibung: '' },
+];
+&nbsp;
+// #1 Wizard-Schritte
+const STEP_NAMES = ['Fotos', 'Eich/Maße', 'Digitalisieren', 'Objekt bearbeiten', 'Optimieren', 'Bewerten'];
+&nbsp;
+// Deutsches Numeric-Keypad liefert „," als Dezimaltrenner („8,5"). Ohne Ersatz wird
+// parseFloat("8,5") zu 8 — still falsche Maße. Für alle cm-Eingaben zentral behandeln.
+function parseCm(s: string): number {
+  return parseFloat(String(s).replace(',', '.'));
+}
+&nbsp;
+// Server (B-04/B-06/B-07): Maße in cm müssen endlich sein, &gt; 0 und ≤ 10000, sonst 422.
+// Zu große/negative Eingaben gar nicht erst senden (bestehende Fehlermeldung zeigen).
+export function validCm(n: number): boolean {
+  return Number.isFinite(n) &amp;&amp; n &gt; 0 &amp;&amp; n &lt;= 10000;
+}
+&nbsp;
+export default function RoomDetailScreen({ route }: RoomDetailNavProps) {
+  const { roomId } = route.params;
+  const [room, setRoom] = useState&lt;RoomDTO | null&gt;(null);
+  const [eich, setEich] = useState('');
+  const [eichBesch, setEichBesch] = useState('');
+  const [ziel, setZiel] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState&lt;string | null&gt;(null);
+  const [msgError, setMsgError] = useState(false);
+  const [layoutId, setLayoutId] = useState&lt;number | null&gt;(null);
+  const [vorschlag, setVorschlag] = useState&lt;GrundrissObject[] | null&gt;(null);
+  const [begruendung, setBegruendung] = useState('');
+  const [neueMoebel, setNeueMoebel] = useState&lt;{ name: string; breite_cm: number; tiefe_cm: number; kauf_hinweis?: string }[]&gt;([]);
+  const [bewertung, setBewertung] = useState&lt;any&gt;(null);
+  const [fullPhoto, setFullPhoto] = useState&lt;string | null&gt;(null);
+  // S1: /uploads verlangt ein JWT — &lt;Image&gt; kann keinen Header setzen, daher Token als Query-Param
+  const [imgToken, setImgToken] = useState&lt;string | null&gt;(null);
+  const photoUrl = <span class="fstat-no" title="function not covered" >(u</span>rl: string) =&gt; <span class="cstat-no" title="statement not covered" >`${BRIDGE_BASE}${url}${imgToken ? `?token=${imgToken}` : ''}`;</span>
+&nbsp;
+  // #3 Raum-Maße manuell setzen
+  const [raumB, setRaumB] = useState('');
+  const [raumT, setRaumT] = useState('');
+  const [maßeEdit, setMaßeEdit] = useState(false);
+&nbsp;
+  // #1 Wizard-Zustand (aktiver Schritt + manuelle Navigation)
+  const [activeStep, setActiveStep] = useState(0);
+  const manualNav = useRef(false);
+&nbsp;
+  // Fehler rot (statusError), Erfolg/Info neutral
+  function setMessage(text: string | null, isError = false) {
+    setMsg(text);
+    setMsgError(isError);
+  }
+&nbsp;
+  // Objekt-Eingabe
+  const [objName, setObjName] = useState('');
+  const [objB, setObjB] = useState('');
+  const [objT, setObjT] = useState('');
+&nbsp;
+  // #1 Schritt-Ableitung aus Raum-Zustand + Zwischenergebnissen
+  const hasPhotos = room ? room.photos.length &gt; 0 : false;
+  const hasMaße = room ? !!(room.raum_breite_cm &amp;&amp; <span class="branch-1 cbranch-no" title="branch not covered" >room.raum_tiefe_cm)</span> : false;
+  const analisiert = room ? room.objekte.length &gt; 0 : false;
+  const hatVorschlag = layoutId !== null || (vorschlag !== null &amp;&amp; <span class="branch-2 cbranch-no" title="branch not covered" >vorschlag.length &gt; 0)</span>;
+  const bewertet = bewertung !== null;
+&nbsp;
+  function deriveStep(): number {
+    <span class="missing-if-branch" title="else path not taken" >E</span>if (!hasPhotos) return 0;          // Fotos
+<span class="cstat-no" title="statement not covered" >    if (!hasMaße) <span class="cstat-no" title="statement not covered" >return 1; </span></span>           // Eich/Maße
+<span class="cstat-no" title="statement not covered" >    if (!analisiert) <span class="cstat-no" title="statement not covered" >return 2; </span></span>        // Digitalisieren
+<span class="cstat-no" title="statement not covered" >    if (!hatVorschlag) <span class="cstat-no" title="statement not covered" >return 3; </span></span>      // Objekt bearbeiten
+<span class="cstat-no" title="statement not covered" >    if (!bewertet) <span class="cstat-no" title="statement not covered" >return 4; </span></span>          // Optimieren
+<span class="cstat-no" title="statement not covered" >    return 5; </span>                         // Bewerten
+  }
+&nbsp;
+  // Auto-Sprung anhand des Raum-Zustands, solange der Nutzer nicht manuell navigiert
+  useEffect(() =&gt; {
+    if (!room) return;
+    <span class="missing-if-branch" title="else path not taken" >E</span>if (!manualNav.current) setActiveStep(deriveStep());
+  }, [room, layoutId, vorschlag, bewertung]);
+&nbsp;
+  // manualNav nur bei Raumwechsel/Mount zurücksetzen — ein Refresh (load()) ist
+  // kein Grund, den Nutzer aus seinem aktuellen Schritt zu reißen.
+  useEffect(() =&gt; { manualNav.current = false; }, [roomId]);
+&nbsp;
+  function goTo(i: number) {
+    const next = Math.max(0, Math.min(STEP_NAMES.length - 1, i));
+    manualNav.current = true;
+    setActiveStep(next);
+  }
+&nbsp;
+  const load = useCallback(async () =&gt; {
+    try {
+      const r = await getRoom(roomId);
+      getAuthToken().then(setImgToken).catch(<span class="fstat-no" title="function not covered" >()</span> =&gt; {
+        // Token-Holen fehlgeschlagen -&gt; imgToken bleibt null, photoUrl hängt kein ?token=
+        // an, alle &lt;Image&gt; bekämen 401 = weiße Kästchen. Klar melden statt stumm scheitern.
+<span class="cstat-no" title="statement not covered" >        if (r.photos.length &gt; 0) <span class="cstat-no" title="statement not covered" >setMessage('Fotos konnten nicht geladen werden — Verbindung prüfen', true);</span></span>
+      }); // Token bei jedem Load frisch holen, sonst 401 nach Ablauf
+      setRoom(r);
+      setEich(r.eich_referenz_cm ? <span class="branch-0 cbranch-no" title="branch not covered" >String(r.eich_referenz_cm) </span>: '');
+      setEichBesch(r.eich_referenz_beschreibung || '');
+      setZiel(r.ziel || '');
+      setRaumB(r.raum_breite_cm ? <span class="branch-0 cbranch-no" title="branch not covered" >String(r.raum_breite_cm) </span>: '');
+      setRaumT(r.raum_tiefe_cm ? <span class="branch-0 cbranch-no" title="branch not covered" >String(r.raum_tiefe_cm) </span>: '');
+    } catch (e) { <span class="cstat-no" title="statement not covered" >setMessage((e as Error).message, true); </span>}
+  }, [roomId]);
+&nbsp;
+  useEffect(() =&gt; { load(); }, [load]);
+&nbsp;
+  async function <span class="fstat-no" title="function not covered" >pickPhoto(</span>) {
+    const perm = <span class="cstat-no" title="statement not covered" >await ImagePicker.requestCameraPermissionsAsync();</span>
+<span class="cstat-no" title="statement not covered" >    if (!perm.granted) <span class="cstat-no" title="statement not covered" >return setMessage('Kamera-Zugriff verweigert', true);</span></span>
+    const res = <span class="cstat-no" title="statement not covered" >await ImagePicker.launchCameraAsync({ quality: 0.7 });</span>
+<span class="cstat-no" title="statement not covered" >    if (!res.canceled &amp;&amp; res.assets[0]) {</span>
+<span class="cstat-no" title="statement not covered" >      try {</span>
+<span class="cstat-no" title="statement not covered" >        await uploadPhoto(roomId, res.assets[0].uri);</span>
+<span class="cstat-no" title="statement not covered" >        await load();</span>
+<span class="cstat-no" title="statement not covered" >        setMessage('Foto hochgeladen ✓');</span>
+      } catch (e) { <span class="cstat-no" title="statement not covered" >setMessage((e as Error).message, true); </span>}
+    }
+  }
+&nbsp;
+  async function pickFromGallery() {
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) return setMessage('Galerie-Zugriff verweigert', true);
+    const res = await ImagePicker.launchImageLibraryAsync({ quality: 0.7, allowsMultipleSelection: true, mediaTypes: ['images'] });
+    <span class="missing-if-branch" title="if path not taken" >I</span>if (res.canceled || res.assets.length === 0) <span class="cstat-no" title="statement not covered" >return;</span>
+    const total = res.assets.length;
+    let uploaded = 0;
+    let failed = 0;
+    for (let i = 0; i &lt; total; i++) {
+      const asset = res.assets[i];
+      try {
+        await uploadPhoto(roomId, asset.uri);
+        uploaded++;
+      } catch (e) {
+<span class="cstat-no" title="statement not covered" >        failed++;</span>
+<span class="cstat-no" title="statement not covered" >        setMessage(`Fehler bei Foto ${i + 1}/${total}: ${(e as Error).message}`, true);</span>
+      }
+    }
+    await load();
+    <span class="missing-if-branch" title="if path not taken" >I</span>if (failed &gt; 0) {
+<span class="cstat-no" title="statement not covered" >      setMessage(`${uploaded}/${total} Foto(s) hochgeladen, ${failed} fehlgeschlagen${uploaded &gt; 0 ? ' ✓' : ''}`, failed === total);</span>
+    } else {
+      setMessage(`${uploaded} Foto(s) hochgeladen ✓`);
+    }
+  }
+&nbsp;
+  async function <span class="fstat-no" title="function not covered" >saveEich(</span>) {
+    const eichCm = <span class="cstat-no" title="statement not covered" >parseCm(eich);</span>
+<span class="cstat-no" title="statement not covered" >    if (eich.trim() &amp;&amp; !validCm(eichCm)) <span class="cstat-no" title="statement not covered" >return setMessage('Gültige Länge in cm angeben', true);</span></span>
+<span class="cstat-no" title="statement not covered" >    try {</span>
+<span class="cstat-no" title="statement not covered" >      await updateRoom(roomId, { eich_referenz_cm: eich.trim() ? eichCm : null, eich_referenz_beschreibung: eichBesch });</span>
+<span class="cstat-no" title="statement not covered" >      await updateRoom(roomId, { ziel });</span>
+<span class="cstat-no" title="statement not covered" >      setMessage('Eich-Referenz + Ziel gespeichert');</span>
+    } catch (e) { <span class="cstat-no" title="statement not covered" >setMessage((e as Error).message, true); </span>}
+  }
+&nbsp;
+  // #3 Raum-Maße manuell speichern (Sackgassen-Ausweg: kein KI-Maßstab nötig)
+  async function saveMaße() {
+    // B-17: erst runden, dann prüfen — geprüft wird der Wert, der gesendet wird (0,4 -&gt; 0 ist ungültig).
+    const b = Math.round(parseCm(raumB));
+    const t = Math.round(parseCm(raumT));
+    if (!validCm(b) || !validCm(t)) return setMessage('Gültige Breite und Tiefe in cm angeben', true);
+    try {
+      await updateRoom(roomId, { raum_breite_cm: b, raum_tiefe_cm: t });
+      setMaßeEdit(false);
+      await load();
+      setMessage('Raum-Maße gespeichert ✓');
+    } catch (e) { <span class="cstat-no" title="statement not covered" >setMessage((e as Error).message, true); </span>}
+  }
+&nbsp;
+  async function <span class="fstat-no" title="function not covered" >saveObject(</span>) {
+    const b = <span class="cstat-no" title="statement not covered" >parseCm(objB),</span> t = <span class="cstat-no" title="statement not covered" >parseCm(objT);</span>
+<span class="cstat-no" title="statement not covered" >    if (!objName.trim() || !validCm(b) || !validCm(t)) <span class="cstat-no" title="statement not covered" >return setMessage('Objekt-Name, Breite und Tiefe angeben', true);</span></span>
+<span class="cstat-no" title="statement not covered" >    try {</span>
+<span class="cstat-no" title="statement not covered" >      await addObject(roomId, { name: objName.trim(), breite_cm: b, tiefe_cm: t });</span>
+<span class="cstat-no" title="statement not covered" >      setObjName(''); <span class="cstat-no" title="statement not covered" ></span>setObjB(''); <span class="cstat-no" title="statement not covered" ></span>setObjT('');</span>
+<span class="cstat-no" title="statement not covered" >      await load();</span>
+<span class="cstat-no" title="statement not covered" >      setMessage('Objekt hinzugefügt ✓');</span>
+    } catch (e) { <span class="cstat-no" title="statement not covered" >setMessage((e as Error).message, true); </span>}
+  }
+&nbsp;
+  function <span class="fstat-no" title="function not covered" >confirmDelObject(</span>id: number, name: string) {
+<span class="cstat-no" title="statement not covered" >    Alert.alert('Objekt löschen?', `"${name}" wird entfernt.`, [</span>
+      { text: 'Abbrechen', style: 'cancel' },
+      { text: 'Löschen', style: 'destructive', onPress: <span class="fstat-no" title="function not covered" >as</span>ync () =&gt; { <span class="cstat-no" title="statement not covered" >await deleteObject(roomId, id); <span class="cstat-no" title="statement not covered" ></span>await load(); </span>} },
+    ]);
+  }
+&nbsp;
+  async function <span class="fstat-no" title="function not covered" >doAnalyze(</span>) {
+<span class="cstat-no" title="statement not covered" >    setBusy(true); <span class="cstat-no" title="statement not covered" ></span>setMessage('KI digitalisiert…');</span>
+<span class="cstat-no" title="statement not covered" >    try {</span>
+<span class="cstat-no" title="statement not covered" >      await analyzeRoom(roomId);</span>
+      // Alter KI-Vorschlag passt nicht mehr zu ggf. neuen Raummaßen -&gt; verwerfen.
+      // Auch layoutId + bewertung zurücksetzen, sonst bleibt hatVorschlag/bewertet true:
+      // der Wizard überspringt Schritt 3, und „Layout bewerten" würde die ALTE layoutId
+      // gegen die neuen Raummaße evaluieren.
+<span class="cstat-no" title="statement not covered" >      setVorschlag(null); <span class="cstat-no" title="statement not covered" ></span>setBegruendung(''); <span class="cstat-no" title="statement not covered" ></span>setNeueMoebel([]);</span>
+<span class="cstat-no" title="statement not covered" >      setLayoutId(null); <span class="cstat-no" title="statement not covered" ></span>setBewertung(null);</span>
+<span class="cstat-no" title="statement not covered" >      await load();</span>
+<span class="cstat-no" title="statement not covered" >      setMessage('Digitalisierung fertig — Top-Down-Grundriss erstellt ✓');</span>
+    } catch (e) { <span class="cstat-no" title="statement not covered" >setMessage((e as Error).message, true); </span>} finally { <span class="cstat-no" title="statement not covered" >setBusy(false); </span>}
+  }
+&nbsp;
+  async function <span class="fstat-no" title="function not covered" >doSuggest(</span>) {
+<span class="cstat-no" title="statement not covered" >    setBusy(true); <span class="cstat-no" title="statement not covered" ></span>setMessage('KI erstellt optimales Layout…');</span>
+<span class="cstat-no" title="statement not covered" >    try {</span>
+      const r = <span class="cstat-no" title="statement not covered" >await suggestLayout(roomId, ziel);</span>
+<span class="cstat-no" title="statement not covered" >      setLayoutId(r.layout_id);</span>
+      // Neue Bewertung verwerfen: Scores gehörten zum vorherigen Layout.
+<span class="cstat-no" title="statement not covered" >      setBewertung(null);</span>
+      // layout[]-Objekte als Vorschlag für den Vorher/Nachher-Schalter im Editor merken.
+      // rot_deg (KI-dreht Objekte) wird mitgegeben, sonst zeigt der Editor eine unrotierte
+      // Position trotz bewertetem Layout.
+<span class="cstat-no" title="statement not covered" >      setVorschlag((r.layout || []).map(<span class="fstat-no" title="function not covered" >(o</span>, i) =&gt; (<span class="cstat-no" title="statement not covered" >{</span></span>
+        id: `vorschlag-${i}`,
+        name: o.name,
+        x: o.x, y: o.y,
+        breite_cm: o.breite_cm, tiefe_cm: o.tiefe_cm,
+        rot_deg: o.rot_deg ?? 0,
+        is_neu_vorschlag: true,
+      })));
+<span class="cstat-no" title="statement not covered" >      setBegruendung(r.begruendung || '');</span>
+<span class="cstat-no" title="statement not covered" >      setNeueMoebel(r.neue_moebel || []);</span>
+<span class="cstat-no" title="statement not covered" >      setMessage('Layout erstellt! Bewerte jetzt');</span>
+    } catch (e) { <span class="cstat-no" title="statement not covered" >setMessage(`Vorschlag fehlgeschlagen: ${(e as Error).message}`, true); </span>} finally { <span class="cstat-no" title="statement not covered" >setBusy(false); </span>}
+  }
+&nbsp;
+  async function <span class="fstat-no" title="function not covered" >doEvaluate(</span>) {
+<span class="cstat-no" title="statement not covered" >    if (!layoutId) <span class="cstat-no" title="statement not covered" >return setMessage('Erst KI-Layout erstellen', true);</span></span>
+<span class="cstat-no" title="statement not covered" >    setBusy(true);</span>
+<span class="cstat-no" title="statement not covered" >    try {</span>
+      const r = <span class="cstat-no" title="statement not covered" >await evaluateLayout(layoutId, ziel);</span>
+<span class="cstat-no" title="statement not covered" >      setBewertung(r.bewertung);</span>
+    } catch (e) { <span class="cstat-no" title="statement not covered" >setMessage((e as Error).message, true); </span>} finally { <span class="cstat-no" title="statement not covered" >setBusy(false); </span>}
+  }
+&nbsp;
+  // Drag-Persistenz: nur echte Raum-Objekte (numerische IDs) per PATCH sichern.
+  // KI-Vorschläge sind temporär und haben keine Backend-ID -&gt; nicht persistieren.
+  // Gibt die vom Backend geclampte Position (cm) zurück — der Editor nutzt sie als
+  // Wahrheit fürs Rendering, statt einer Client-Position, die den Serverstand dauerhaft
+  // maskiert (geclampte Rand-Position wiche von der Anzeige ab).
+  async function <span class="fstat-no" title="function not covered" >onObjectMove(</span>id: number | string, x_cm: number, y_cm: number): Promise&lt;{ x: number; y: number } | void&gt; {
+<span class="cstat-no" title="statement not covered" >    if (typeof id !== 'number') <span class="cstat-no" title="statement not covered" >return;</span></span>
+<span class="cstat-no" title="statement not covered" >    try {</span>
+      const saved = <span class="cstat-no" title="statement not covered" >await moveObject(roomId, id, Math.round(x_cm), Math.round(y_cm)) as { x: number; y: number } | undefined;</span>
+<span class="cstat-no" title="statement not covered" >      return saved;</span>
+    } catch (e) {
+<span class="cstat-no" title="statement not covered" >      setMessage(`Position konnte nicht gespeichert werden: ${(e as Error).message}`, true);</span>
+<span class="cstat-no" title="statement not covered" >      throw e; </span>// Editor fängt das ab und schnappt die Position zurück
+    }
+  }
+&nbsp;
+  // Rotations-Persistenz: gleiche Guard-Logik wie onObjectMove (nur echte Backend-IDs).
+  // Gibt die vom Backend geclampte Lage {x, y, rot_deg} zurück (E9), der Editor übernimmt sie.
+  // `pos` (cm) nur beim Undo: Winkel und Position gehen gemeinsam zurück.
+  async function <span class="fstat-no" title="function not covered" >onObjectRotate(</span>id: number | string, rot_deg: number, pos?: { x: number; y: number }): Promise&lt;{ x: number; y: number; rot_deg: number } | void&gt; {
+<span class="cstat-no" title="statement not covered" >    if (typeof id !== 'number') <span class="cstat-no" title="statement not covered" >return;</span></span>
+<span class="cstat-no" title="statement not covered" >    try {</span>
+      const patch = <span class="cstat-no" title="statement not covered" >pos ? { x: pos.x, y: pos.y, rot_deg } : { rot_deg };</span>
+<span class="cstat-no" title="statement not covered" >      return await patchObject(roomId, id, patch) as { x: number; y: number; rot_deg: number } | undefined;</span>
+    } catch (e) {
+<span class="cstat-no" title="statement not covered" >      setMessage(`Rotation konnte nicht gespeichert werden: ${(e as Error).message}`, true);</span>
+<span class="cstat-no" title="statement not covered" >      throw e; </span>// Editor fängt das ab und rollt Rotation und Position zurück
+    }
+  }
+&nbsp;
+  if (!room) return &lt;View style={styles.screen}&gt;&lt;ActivityIndicator color={colors.accentPrimary} /&gt;&lt;/View&gt;;
+&nbsp;
+  const bewerteButton = (
+    &lt;TouchableOpacity style={styles.btn} onPress={doEvaluate} disabled={busy}&gt;
+      &lt;Text style={styles.btnText}&gt;⭐ Layout bewerten&lt;/Text&gt;
+    &lt;/TouchableOpacity&gt;
+  );
+&nbsp;
+  // #3 Raum-Maße: kompakt gesetzt + Eingabe-Ausweg, wenn KEINE Maße bekannt (oder im Edit-Modus)
+  const maßeBlock = (
+    &lt;View&gt;
+      {hasMaße &amp;&amp; (
+<span class="branch-1 cbranch-no" title="branch not covered" >        &lt;View style={styles.maßeRow}&gt;</span>
+          &lt;Text style={styles.maßeText}&gt;📐 Raum-Maße: {Math.round(room.raum_breite_cm!)} × {Math.round(room.raum_tiefe_cm!)} cm&lt;/Text&gt;
+          &lt;TouchableOpacity onPress={<span class="fstat-no" title="function not covered" >()</span> =&gt; <span class="cstat-no" title="statement not covered" >setMaßeEdit(!maßeEdit)}</span>&gt;
+            &lt;Text style={styles.maßeEdit}&gt;{maßeEdit ? 'Fertig' : '✏️ ändern'}&lt;/Text&gt;
+          &lt;/TouchableOpacity&gt;
+        &lt;/View&gt;
+      )}
+      {(!hasMaße || <span class="branch-1 cbranch-no" title="branch not covered" >maßeEdit)</span> &amp;&amp; (
+        &lt;View style={[styles.card, hasMaße &amp;&amp; <span class="branch-1 cbranch-no" title="branch not covered" >{ marginBottom: spacing.xs }]</span>}&gt;
+          &lt;Text style={styles.cardTitle2}&gt;Raum-Maße manuell&lt;/Text&gt;
+          &lt;Text style={styles.caption}&gt;Keine Eich-Referenz? Maße einfach selbst eingeben (cm) — Grundriss + Optimierung funktionieren trotzdem.&lt;/Text&gt;
+          &lt;View style={styles.row2}&gt;
+            &lt;TextInput style={[styles.input, { flex: 1, marginRight: spacing.xs }]} value={raumB} onChangeText={setRaumB} placeholder="Breite cm" keyboardType="numeric" placeholderTextColor={colors.textMuted} /&gt;
+            &lt;TextInput style={[styles.input, { flex: 1, marginLeft: spacing.xs }]} value={raumT} onChangeText={setRaumT} placeholder="Tiefe cm" keyboardType="numeric" placeholderTextColor={colors.textMuted} /&gt;
+          &lt;/View&gt;
+          &lt;TouchableOpacity style={[styles.btn, styles.btnSecondary]} onPress={saveMaße}&gt;
+            &lt;Text style={styles.btnText}&gt;💾 Raum-Maße speichern&lt;/Text&gt;
+          &lt;/TouchableOpacity&gt;
+        &lt;/View&gt;
+      )}
+    &lt;/View&gt;
+  );
+&nbsp;
+  // Grundriss + Vorher/Nachher-Toggle: nicht nur beim Bearbeiten (Schritt 3), auch dort
+  // sichtbar, wo das Ergebnis entsteht — Optimieren (4) und Bewerten (5). Dort aber nur
+  // zum Anzeigen (editable=false, UX2) + größer/prominenter (large, UX1) — das Ergebnis
+  // ist der Grundriss, nicht eine Liste.
+  function <span class="fstat-no" title="function not covered" >renderGrundriss(</span>editable: boolean, large = <span class="branch-0 cbranch-no" title="branch not covered" >false)</span> {
+<span class="cstat-no" title="statement not covered" >    return hasMaße ? (</span>
+      &lt;GrundrissEditor
+        breite_cm={room!.raum_breite_cm!}
+        tiefe_cm={room!.raum_tiefe_cm!}
+        objekte={room!.objekte}
+        vorschlag={vorschlag ?? undefined}
+        onMove={onObjectMove}
+        onRotate={onObjectRotate}
+        editable={editable}
+        large={large}
+      /&gt;
+    ) : (
+      &lt;Text style={styles.hint}&gt;Setze zuerst Raum-Maße (Schritt „Eich/Maße“), damit der Grundriss erscheint.&lt;/Text&gt;
+    );
+  }
+&nbsp;
+  // Schritt-Inhalte
+  const schrittInhalt = () =&gt; {
+    switch (activeStep) {
+      case 0: // Fotos
+        return (
+          &lt;View&gt;
+            &lt;Text style={styles.stepTitle}&gt;Fotos&lt;/Text&gt;
+            &lt;Text style={styles.hint}&gt;Starte mit 1–3 Fotos des Raums aus verschiedenen Blickwinkeln.&lt;/Text&gt;
+            &lt;TouchableOpacity style={styles.btn} onPress={pickPhoto}&gt;
+              &lt;Text style={styles.btnText}&gt;📷 Foto aufnehmen&lt;/Text&gt;
+            &lt;/TouchableOpacity&gt;
+            &lt;TouchableOpacity style={styles.btn} onPress={pickFromGallery}&gt;
+              &lt;Text style={styles.btnText}&gt;🖼️ Fotos aus Galerie&lt;/Text&gt;
+            &lt;/TouchableOpacity&gt;
+            {room.photos.length &gt; 0 ? (
+<span class="branch-0 cbranch-no" title="branch not covered" >              &lt;Text style={styles.sectionLabel}&gt;Fotos ({room.photos.length}) — tippen zum Vergrößern&lt;/Text&gt;</span>
+            ) : (
+              &lt;Text style={styles.hint}&gt;Noch keine Fotos. Aufnahme → erscheint hier als Vorschau.&lt;/Text&gt;
+            )}
+            &lt;View style={styles.photoRow}&gt;
+              {room.photos.map(<span class="fstat-no" title="function not covered" >(p</span>) =&gt; (
+<span class="cstat-no" title="statement not covered" >                &lt;TouchableOpacity key={p.id} onPress={<span class="fstat-no" title="function not covered" >()</span> =&gt; <span class="cstat-no" title="statement not covered" >setFullPhoto(photoUrl(p.url))}</span>&gt;</span>
+                  &lt;Image source={{ uri: photoUrl(p.url) }} style={styles.thumb} /&gt;
+                &lt;/TouchableOpacity&gt;
+              ))}
+            &lt;/View&gt;
+          &lt;/View&gt;
+        );
+      case 1: // Eich / Maße
+        return (
+          &lt;View&gt;
+            &lt;Text style={styles.stepTitle}&gt;Eich-Referenz &amp; Raum-Maße&lt;/Text&gt;
+            &lt;Text style={styles.hint}&gt;Gib der KI den Maßstab — ODER setze die Raum-Maße manuell unten.&lt;/Text&gt;
+            &lt;View style={styles.card}&gt;
+              &lt;Text style={styles.cardTitle2}&gt;Eich-Referenz&lt;/Text&gt;
+              &lt;Text style={styles.caption}&gt;Eine bekannte Länge gibt der KI den Maßstab.&lt;/Text&gt;
+              &lt;View style={styles.presetRow}&gt;
+                {EICH_PRESETS.map((p) =&gt; (
+                  &lt;TouchableOpacity
+                    key={p.label}
+                    style={[styles.presetChip, p.cm !== null &amp;&amp; styles.presetChipAccent]}
+                    onPress={() =&gt; {
+                      if (p.cm !== null) { setEich(String(p.cm)); setEichBesch(p.beschreibung); }
+                      else { setEich(''); setEichBesch(''); } // "Eigene Länge" -&gt; Freitext erlauben
+                    }}
+                  &gt;
+                    &lt;Text style={[styles.presetText, p.cm !== null &amp;&amp; styles.presetTextAccent]}&gt;{p.label}&lt;/Text&gt;
+                  &lt;/TouchableOpacity&gt;
+                ))}
+              &lt;/View&gt;
+              &lt;TextInput style={styles.input} value={eich} onChangeText={setEich} placeholder="Länge in cm (z.B. 90)" keyboardType="numeric" placeholderTextColor={colors.textMuted} /&gt;
+              &lt;TextInput style={styles.input} value={eichBesch} onChangeText={setEichBesch} maxLength={200} placeholder="worauf? z.B. Türbreite" placeholderTextColor={colors.textMuted} /&gt;
+              &lt;Text style={[styles.cardTitle2, { marginTop: spacing.md }]}&gt;Raum-Ziel&lt;/Text&gt;
+              &lt;TextInput style={styles.input} value={ziel} onChangeText={setZiel} maxLength={2000} placeholder="z.B. max Stauraum / Home-Office" placeholderTextColor={colors.textMuted} /&gt;
+              &lt;TouchableOpacity style={[styles.btn, styles.btnSecondary]} onPress={saveEich}&gt;
+                &lt;Text style={styles.btnText}&gt;💾 Speichern&lt;/Text&gt;
+              &lt;/TouchableOpacity&gt;
+            &lt;/View&gt;
+            {maßeBlock}
+          &lt;/View&gt;
+        );
+<span class="branch-2 cbranch-no" title="branch not covered" >      case 2: // Digitalisieren</span>
+<span class="cstat-no" title="statement not covered" >        return (</span>
+          &lt;View&gt;
+            &lt;Text style={styles.stepTitle}&gt;Digitalisieren&lt;/Text&gt;
+            &lt;Text style={styles.hint}&gt;Die KI erkennt aus deinen Fotos einen Top-Down-Grundriss mitsamt Objekten.&lt;/Text&gt;
+            {!(hasMaße) &amp;&amp; (
+              &lt;Text style={styles.warnTxt}&gt;⚠️ Noch keine Raum-Maße gesetzt — ohne Maße ist der Grundriss unskaliert. Setze sie in Schritt „Eich/Maße“.&lt;/Text&gt;
+            )}
+            &lt;TouchableOpacity style={styles.btn} onPress={doAnalyze} disabled={busy}&gt;
+              &lt;Text style={styles.btnText}&gt;{busy ? '⏳ …' : '🔍 Raum digitalisieren'}&lt;/Text&gt;
+            &lt;/TouchableOpacity&gt;
+            {analisiert &amp;&amp; &lt;Text style={styles.hint}&gt;✓ Digitalisierung abgeschlossen — {room.objekte.length} Objekt(e) erkannt.&lt;/Text&gt;}
+          &lt;/View&gt;
+        );
+<span class="branch-3 cbranch-no" title="branch not covered" >      case 3: // Objekt bearbeiten</span>
+<span class="cstat-no" title="statement not covered" >        return (</span>
+          &lt;View&gt;
+            &lt;Text style={styles.stepTitle}&gt;Objekt bearbeiten&lt;/Text&gt;
+            &lt;Text style={styles.hint}&gt;Ergänze Objekte manuell, lösche oder verschiebe sie im Grundriss per Drag.&lt;/Text&gt;
+            &lt;View style={styles.card}&gt;
+              &lt;Text style={styles.cardTitle2}&gt;Objekte (mit Maßen)&lt;/Text&gt;
+              &lt;Text style={styles.caption}&gt;Hilf der KI mit exakten Objekt-Maßen (cm).&lt;/Text&gt;
+              &lt;TextInput style={styles.input} value={objName} onChangeText={setObjName} maxLength={100} placeholder="Objekt-Name (z.B. Sofa)" placeholderTextColor={colors.textMuted} /&gt;
+              &lt;View style={styles.row2}&gt;
+                &lt;TextInput style={[styles.input, { flex: 1, marginRight: spacing.xs }]} value={objB} onChangeText={setObjB} placeholder="Breite cm" keyboardType="numeric" placeholderTextColor={colors.textMuted} /&gt;
+                &lt;TextInput style={[styles.input, { flex: 1, marginLeft: spacing.xs }]} value={objT} onChangeText={setObjT} placeholder="Tiefe cm" keyboardType="numeric" placeholderTextColor={colors.textMuted} /&gt;
+              &lt;/View&gt;
+              &lt;TouchableOpacity style={[styles.btn, styles.btnPrimary]} onPress={saveObject}&gt;
+                &lt;Text style={styles.btnText}&gt;➕ Objekt hinzufügen&lt;/Text&gt;
+              &lt;/TouchableOpacity&gt;
+              {room.objekte.length &gt; 0 &amp;&amp; (
+                &lt;View style={{ marginTop: spacing.md }}&gt;
+                  &lt;Text style={styles.caption}&gt;Erfasste Objekte:&lt;/Text&gt;
+                  {room.objekte.map(<span class="fstat-no" title="function not covered" >(o</span>) =&gt; (
+<span class="cstat-no" title="statement not covered" >                    &lt;View key={o.id} style={styles.objRow}&gt;</span>
+                      &lt;Text style={styles.objText}&gt;{o.name} — {Math.round(o.breite_cm)}×{Math.round(o.tiefe_cm)} cm&lt;/Text&gt;
+                      &lt;TouchableOpacity onPress={<span class="fstat-no" title="function not covered" >()</span> =&gt; <span class="cstat-no" title="statement not covered" >confirmDelObject(o.id, o.name)}</span>&gt;
+                        &lt;Text style={styles.objDel}&gt;🗑&lt;/Text&gt;
+                      &lt;/TouchableOpacity&gt;
+                    &lt;/View&gt;
+                  ))}
+                &lt;/View&gt;
+              )}
+            &lt;/View&gt;
+            {renderGrundriss(true)}
+          &lt;/View&gt;
+        );
+<span class="branch-4 cbranch-no" title="branch not covered" >      case 4: // Optimieren — Ergebnis dramatisieren (UX1): Grundriss groß+prominent zuerst,</span>
+        // neue Möbel als Karten statt Text-Bullets, Begründung als eigener Absatz.
+<span class="cstat-no" title="statement not covered" >        return (</span>
+          &lt;View&gt;
+            &lt;Text style={styles.stepTitle}&gt;Optimieren&lt;/Text&gt;
+            &lt;Text style={styles.hint}&gt;Die KI schlägt ein optimales Layout für {room.ziel ? `„${room.ziel}“` : 'dein Ziel'} vor.&lt;/Text&gt;
+            {!analisiert &amp;&amp; !hasMaße &amp;&amp; (
+              &lt;Text style={styles.warnTxt}&gt;⚠️ Noch keine Maße/Objekte — erst Schritte 1–3 bearbeiten.&lt;/Text&gt;
+            )}
+            &lt;TouchableOpacity style={[styles.btn, styles.btnPrimary]} onPress={doSuggest} disabled={busy}&gt;
+              &lt;Text style={styles.btnText}&gt;{busy ? '⏳ …' : '✨ KI-Optimierung vorschlagen'}&lt;/Text&gt;
+            &lt;/TouchableOpacity&gt;
+            {renderGrundriss(false, true)}
+            {layoutId !== null &amp;&amp; (
+              &lt;Text style={styles.hint}&gt;✓ Layout erstellt — weiter zu „Bewerten“ für die KI-Einschätzung.&lt;/Text&gt;
+            )}
+            {begruendung ? &lt;Text style={styles.begruendung}&gt;{begruendung}&lt;/Text&gt; : null}
+            {neueMoebel.length &gt; 0 &amp;&amp; (
+              &lt;View&gt;
+                &lt;Text style={styles.sectionLabel}&gt;🛒 Neue Möbel-Vorschläge&lt;/Text&gt;
+                &lt;View style={styles.moebelGrid}&gt;
+                  {neueMoebel.map(<span class="fstat-no" title="function not covered" >(m</span>, i) =&gt; (
+<span class="cstat-no" title="statement not covered" >                    &lt;View key={i} style={styles.moebelCard}&gt;</span>
+                      &lt;Text style={styles.moebelName}&gt;{m.name}&lt;/Text&gt;
+                      &lt;Text style={styles.moebelMaße}&gt;{Math.round(m.breite_cm)}×{Math.round(m.tiefe_cm)} cm&lt;/Text&gt;
+                      {m.kauf_hinweis ? &lt;Text style={styles.moebelKauf}&gt;🛍 {m.kauf_hinweis}&lt;/Text&gt; : null}
+                    &lt;/View&gt;
+                  ))}
+                &lt;/View&gt;
+              &lt;/View&gt;
+            )}
+          &lt;/View&gt;
+        );
+<span class="branch-5 cbranch-no" title="branch not covered" >      case 5: // Bewerten — Grundriss auch hier groß+prominent zuerst (UX1), nicht editierbar (UX2)</span>
+<span class="cstat-no" title="statement not covered" >        return (</span>
+          &lt;View&gt;
+            &lt;Text style={styles.stepTitle}&gt;Bewerten&lt;/Text&gt;
+            &lt;Text style={styles.hint}&gt;Lass die KI dein Layout bewerten und Tipps geben.&lt;/Text&gt;
+            {renderGrundriss(false, true)}
+            {layoutId !== null ? (
+              &lt;&gt;
+                {bewerteButton}
+                {bewertung &amp;&amp; (
+                  &lt;View style={styles.card}&gt;
+                    &lt;Text style={styles.cardTitle2}&gt;Bewertung&lt;/Text&gt;
+                    &lt;Text style={styles.scoreRow}&gt;🎯 Funktionalität: {bewertung.funktionalitaet}/100&lt;/Text&gt;
+                    &lt;Text style={styles.scoreRow}&gt;🎨 Ästhetik: {bewertung.aesthetik}/100&lt;/Text&gt;
+                    &lt;Text style={[styles.scoreRow, { fontWeight: '700' }]}&gt;Gesamt: {bewertung.gesamt}/100&lt;/Text&gt;
+                    &lt;Text style={styles.caption}&gt;{bewertung.kommentar}&lt;/Text&gt;
+                    {Array.isArray(bewertung.tipps) &amp;&amp; bewertung.tipps.length &gt; 0 &amp;&amp; (
+                      &lt;&gt;
+                        &lt;Text style={[styles.caption, { fontWeight: '700', marginTop: spacing.xs }]}&gt;💡 Tipps&lt;/Text&gt;
+                        {bewertung.tipps.map(<span class="fstat-no" title="function not covered" >(t</span>: string, i: number) =&gt; (
+<span class="cstat-no" title="statement not covered" >                          &lt;Text key={i} style={styles.tipp}&gt;• {t}&lt;/Text&gt;</span>
+                        ))}
+                      &lt;/&gt;
+                    )}
+                  &lt;/View&gt;
+                )}
+              &lt;/&gt;
+            ) : (
+              &lt;&gt;
+                &lt;TouchableOpacity style={styles.btn} onPress={doEvaluate} disabled={busy}&gt;
+                  &lt;Text style={styles.btnText}&gt;{busy ? '⏳ …' : '⭐ Layout bewerten'}&lt;/Text&gt;
+                &lt;/TouchableOpacity&gt;
+                &lt;Text style={styles.hint}&gt;Noch kein KI-Layout vorhanden — erst in Schritt „Optimieren“ erzeugen.&lt;/Text&gt;
+              &lt;/&gt;
+            )}
+          &lt;/View&gt;
+        );
+<span class="branch-6 cbranch-no" title="branch not covered" >      default:</span>
+<span class="cstat-no" title="statement not covered" >        return null;</span>
+    }
+  };
+&nbsp;
+  return (
+    &lt;ScrollView style={styles.screen} contentContainerStyle={styles.content}&gt;
+      &lt;Text style={styles.header}&gt;{room.name}&lt;/Text&gt;
+      {msg ? &lt;Text style={[styles.msg, msgError &amp;&amp; styles.msgError]}&gt;{msg}&lt;/Text&gt; : null}
+&nbsp;
+      {/* #1 Fortschritt / Chunk-Navigation */}
+      &lt;View style={styles.progressRow}&gt;
+        {STEP_NAMES.map((s, i) =&gt; (
+          &lt;TouchableOpacity
+            key={s}
+            style={[styles.chunk, i === activeStep &amp;&amp; styles.chunkActive, i &lt; activeStep &amp;&amp; styles.chunkDone]}
+            onPress={() =&gt; goTo(i)}
+          &gt;
+            &lt;Text style={[styles.chunkText, i === activeStep &amp;&amp; styles.chunkTextActive]}&gt;
+              {i &lt; activeStep ? '✓ ' : ''}{s}
+            &lt;/Text&gt;
+          &lt;/TouchableOpacity&gt;
+        ))}
+      &lt;/View&gt;
+&nbsp;
+      {/* Nur der aktive Schritt als Hauptinhalt */}
+      {schrittInhalt()}
+&nbsp;
+      {/* Zurück / Weiter */}
+      &lt;View style={styles.navRow}&gt;
+        &lt;TouchableOpacity
+          style={[styles.navBtn, activeStep === 0 &amp;&amp; styles.navBtnDisabled]}
+          onPress={<span class="fstat-no" title="function not covered" >()</span> =&gt; <span class="cstat-no" title="statement not covered" >goTo(activeStep - 1)}</span>
+          disabled={activeStep === 0}
+        &gt;
+          &lt;Text style={styles.navText}&gt;◀ Zurück&lt;/Text&gt;
+        &lt;/TouchableOpacity&gt;
+        &lt;TouchableOpacity
+          style={[styles.navBtn, styles.navBtnPrimary, activeStep === STEP_NAMES.length - 1 &amp;&amp; <span class="branch-1 cbranch-no" title="branch not covered" >styles.navBtnDisabled]</span>}
+          onPress={<span class="fstat-no" title="function not covered" >()</span> =&gt; <span class="cstat-no" title="statement not covered" >goTo(activeStep + 1)}</span>
+          disabled={activeStep === STEP_NAMES.length - 1}
+        &gt;
+          &lt;Text style={styles.navText}&gt;Weiter ▶&lt;/Text&gt;
+        &lt;/TouchableOpacity&gt;
+      &lt;/View&gt;
+&nbsp;
+      {/* Fullscreen-Foto-Modal */}
+      &lt;Modal visible={fullPhoto !== null} transparent animationType="fade" onRequestClose={<span class="fstat-no" title="function not covered" >()</span> =&gt; <span class="cstat-no" title="statement not covered" >setFullPhoto(null)}</span>&gt;
+        &lt;TouchableOpacity style={styles.modal} onPress={<span class="fstat-no" title="function not covered" >()</span> =&gt; <span class="cstat-no" title="statement not covered" >setFullPhoto(null)}</span>&gt;
+          {fullPhoto ? <span class="branch-0 cbranch-no" title="branch not covered" >&lt;Image source={{ uri: fullPhoto }} style={styles.fullImg} resizeMode="contain" /&gt; </span>: null}
+          &lt;Text style={styles.modalClose}&gt;✕ schließen&lt;/Text&gt;
+        &lt;/TouchableOpacity&gt;
+      &lt;/Modal&gt;
+    &lt;/ScrollView&gt;
+  );
+}
+&nbsp;
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.bgBase },
+  content: { padding: spacing.lg, paddingBottom: 60 },
+  header: { color: colors.textPrimary, fontSize: type.heading, fontWeight: '700', marginBottom: spacing.md },
+  msg: { color: colors.textSecondary, marginBottom: spacing.md, fontSize: type.caption },
+  msgError: { color: colors.statusError, fontWeight: '600' },
+  hint: { color: colors.textMuted, fontSize: type.caption, marginVertical: spacing.sm },
+  warnTxt: { color: colors.statusWarn, fontSize: type.caption, marginVertical: spacing.sm },
+  sectionLabel: { color: colors.textSecondary, fontSize: type.caption, marginTop: spacing.md, marginBottom: 4 },
+  card: { backgroundColor: colors.bgSurface, borderRadius: 12, padding: spacing.lg, marginVertical: spacing.sm, borderWidth: 1, borderColor: colors.border },
+  cardTitle2: { color: colors.textPrimary, fontSize: type.title, fontWeight: '600', marginBottom: 4 },
+  caption: { color: colors.textMuted, fontSize: type.caption, marginBottom: spacing.sm },
+  input: { backgroundColor: colors.bgElevated, borderWidth: 1, borderColor: colors.border, borderRadius: 8, padding: spacing.md, color: colors.textPrimary, marginBottom: spacing.sm },
+  btn: { backgroundColor: colors.bgElevated, borderRadius: 10, padding: spacing.md, alignItems: 'center', marginVertical: spacing.xs, borderWidth: 1, borderColor: colors.border },
+  btnPrimary: { backgroundColor: colors.accentPrimary, borderColor: colors.accentPrimary },
+  btnSecondary: { backgroundColor: colors.bgElevated },
+  btnText: { color: colors.textPrimary, fontWeight: '600', fontSize: type.body },
+  photoRow: { flexDirection: 'row', flexWrap: 'wrap', marginVertical: spacing.sm },
+  thumb: { width: 84, height: 64, margin: 4, borderRadius: 6 },
+  row2: { flexDirection: 'row' },
+  objRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: colors.border },
+  objText: { color: colors.textPrimary, fontSize: type.body, flex: 1 },
+  objDel: { fontSize: 16, marginLeft: spacing.sm },
+  scoreRow: { color: colors.textPrimary, fontSize: type.body, marginVertical: 2 },
+  tipp: { color: colors.textSecondary, fontSize: type.caption, marginVertical: 2 },
+  begruendung: { color: colors.textSecondary, fontSize: type.body, marginVertical: spacing.sm, lineHeight: 20 },
+  moebelGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.xs },
+  moebelCard: {
+    flexBasis: '47%', flexGrow: 1, backgroundColor: colors.bgSurface, borderRadius: 12,
+    padding: spacing.md, borderWidth: 1, borderColor: colors.border,
+  },
+  moebelName: { color: colors.textPrimary, fontSize: type.body, fontWeight: '700' },
+  moebelMaße: { color: colors.textSecondary, fontSize: type.caption, marginTop: 2 },
+  moebelKauf: { color: colors.accentPrimary, fontSize: type.caption, marginTop: 4, fontWeight: '600' },
+  presetRow: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: spacing.sm, gap: 6 },
+  presetChip: {
+    backgroundColor: colors.bgElevated, borderWidth: 1, borderColor: colors.border,
+    borderRadius: 14, paddingHorizontal: 10, paddingVertical: 5, marginBottom: 4,
+  },
+  presetChipAccent: { backgroundColor: colors.accentSubtle, borderColor: colors.accentPrimary },
+  presetText: { color: colors.textSecondary, fontSize: type.caption },
+  presetTextAccent: { color: colors.textPrimary, fontWeight: '600' },
+  modal: { flex: 1, backgroundColor: 'rgba(0,0,0,0.92)', justifyContent: 'center', alignItems: 'center' },
+  fullImg: { width: '100%', height: '80%' },
+  modalClose: { color: colors.textPrimary, marginTop: spacing.lg, fontSize: type.body },
+  stepTitle: { color: colors.textPrimary, fontSize: type.heading, fontWeight: '700', marginTop: spacing.sm, marginBottom: 4 },
+  progressRow: { flexDirection: 'row', flexWrap: 'wrap', marginVertical: spacing.sm, gap: 6 },
+  chunk: { backgroundColor: colors.bgElevated, borderWidth: 1, borderColor: colors.border, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 5 },
+  chunkActive: { backgroundColor: colors.accentSubtle, borderColor: colors.accentPrimary },
+  chunkDone: { backgroundColor: colors.accentSubtle, borderColor: colors.accentPrimary },
+  chunkText: { color: colors.textSecondary, fontSize: type.caption },
+  chunkTextActive: { color: colors.textPrimary, fontWeight: '600' },
+  navRow: { flexDirection: 'row', marginTop: spacing.lg },
+  navBtn: { flex: 1, backgroundColor: colors.bgElevated, borderRadius: 10, padding: spacing.md, alignItems: 'center', marginHorizontal: spacing.xs, borderWidth: 1, borderColor: colors.border },
+  navBtnPrimary: { backgroundColor: colors.accentPrimary, borderColor: colors.accentPrimary },
+  navBtnDisabled: { opacity: 0.4 },
+  navText: { color: colors.textPrimary, fontWeight: '600', fontSize: type.body },
+  maßeRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: colors.bgSurface, borderRadius: 12, padding: spacing.md, marginVertical: spacing.sm, borderWidth: 1, borderColor: colors.border },
+  maßeText: { color: colors.textPrimary, fontSize: type.body },
+  maßeEdit: { color: colors.accentPrimary, fontSize: type.caption, fontWeight: '600' },
+});</pre></td></tr></table></pre>
+
+                <div class='push'></div><!-- for sticky footer -->
+            </div><!-- /wrapper -->
+            <div class='footer quiet pad2 space-top1 center small'>
+                Code coverage generated by
+                <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
+                at 2026-12-16T22:28:36.666Z
+            </div>
+        <script src="../../prettify.js"></script>
+        <script>
+            window.onload = function () {
+                prettyPrint();
+            };
+        </script>
+        <script src="../../sorter.js"></script>
+        <script src="../../block-navigation.js"></script>
+    </body>
+</html>
+    
