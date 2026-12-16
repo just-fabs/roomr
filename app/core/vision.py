@@ -1,53 +1,49 @@
-"""DeepSeek-Anbindung für Roomr (Vision + Layout + Bewertung) — Direkt-API.
+"""KI-Anbindung für Roomr (Vision + Layout + Bewertung) über einen OpenAI-kompatiblen Dienst.
 
 Verantwortlich:
-- Objekt- + Raumerkennung aus Fotos (Ist-Zustand)  → deepseek-v4-flash-vision-exp
+- Objekt- + Raumerkennung aus Fotos (Ist-Zustand)  → Vision-Modell
 - Eich-Skalierung (1 bekannte Länge -> cm-Maße)
 - Top-Down-Grundriss-Daten
-- Layout-Vorschläge (Text)                          → deepseek-v4-flash
-- Bewertung (Text)                                  → deepseek-v4-flash
+- Layout-Vorschläge (Text)                          → Text-Modell
+- Bewertung (Text)                                  → Text-Modell
 
-Alle Calls gehen direkt an die DeepSeek-API (OpenAI-kompatibel). Kein GPT/kein
-OpenRouter mehr im Code. Der API-Key wird serverseitig aus der Hermes-.env
-gelesen (ROOMR_DEEPSEEK_API_KEY, sonst ~/.hermes/.env → DEEPSEEK_API_KEY) und NIE in die App oder ins Repo
-geschrieben.
+Alle Calls gehen an ``<ROOMR_AI_BASE_URL>/chat/completions`` (OpenAI-kompatibel, Bild-Eingabe
+und JSON-Ausgabe nötig). Anbieter und Modelle kommen ausschließlich aus der Konfiguration
+(ROOMR_AI_API_KEY, ROOMR_AI_BASE_URL, ROOMR_AI_VISION_MODEL, ROOMR_AI_TEXT_MODEL). Der Key
+wird serverseitig gelesen und NIE in die App oder ins Repo geschrieben.
 """
 import json
 import math
-import os
 
 import httpx
 
 from app.settings import settings
 
-_DEEPSEEK_URL = "https://api.deepseek.com/chat/completions"
-_VISION_MODEL = "deepseek-v4-flash-vision-exp"
-_TEXT_MODEL = "deepseek-v4-flash"
 
-def _hermes_env_path() -> str:
-    return os.path.join(os.environ.get("HERMES_HOME") or os.path.expanduser("~/.hermes"), ".env")
+def _require(wert: str, variable: str) -> str:
+    wert = (wert or "").strip()
+    if not wert:
+        raise RuntimeError(f"KI-Konfiguration unvollständig: {variable} setzen (Umgebung oder .env)")
+    return wert
 
 
 def _load_key() -> str:
-    """DeepSeek-Key: zuerst ROOMR_DEEPSEEK_API_KEY, sonst DEEPSEEK_API_KEY aus $HERMES_HOME/.env."""
-    key = (settings.deepseek_api_key or "").strip()
-    if key:
-        return key
-    path = _hermes_env_path()
-    try:
-        with open(path) as f:
-            for line in f:
-                line = line.strip()
-                if line.startswith("DEEPSEEK_API_KEY="):
-                    val = line.split("=", 1)[1].strip().strip('"').strip("'")
-                    if val and not val.startswith("#"):
-                        return val
-    except OSError:
-        pass
-    raise RuntimeError(
-        "DeepSeek-Key fehlt: ROOMR_DEEPSEEK_API_KEY setzen oder DEEPSEEK_API_KEY in "
-        "$HERMES_HOME/.env (Standard ~/.hermes/.env) eintragen"
-    )
+    """API-Key des KI-Dienstes aus ROOMR_AI_API_KEY."""
+    return _require(settings.ai_api_key, "ROOMR_AI_API_KEY")
+
+
+def _chat_url() -> str:
+    """Chat-Endpunkt: Basis-URL ohne abschließenden Schrägstrich + ``/chat/completions``."""
+    base = _require(settings.ai_base_url, "ROOMR_AI_BASE_URL").rstrip("/")
+    return f"{base}/chat/completions"
+
+
+def _vision_model() -> str:
+    return _require(settings.ai_vision_model, "ROOMR_AI_VISION_MODEL")
+
+
+def _text_model() -> str:
+    return _require(settings.ai_text_model, "ROOMR_AI_TEXT_MODEL")
 
 
 def _encode_image(path: str) -> str:
@@ -57,7 +53,7 @@ def _encode_image(path: str) -> str:
 
 
 def _call(messages: list, model: str, temperature: float = 0.2) -> dict:
-    """Führt einen Chat-Call direkt gegen die DeepSeek-API aus (OpenAI-kompatibel)."""
+    """Führt einen Chat-Call gegen den konfigurierten OpenAI-kompatiblen KI-Dienst aus."""
     payload = {
         "model": model,
         "messages": messages,
@@ -65,7 +61,7 @@ def _call(messages: list, model: str, temperature: float = 0.2) -> dict:
         "response_format": {"type": "json_object"},
     }
     headers = {"Authorization": f"Bearer {_load_key()}"}
-    r = httpx.post(_DEEPSEEK_URL, json=payload, headers=headers, timeout=180)
+    r = httpx.post(_chat_url(), json=payload, headers=headers, timeout=180)
     r.raise_for_status()
     # Defensiv: 200-Fehlerbody, leere `choices`, fehlendes `message` oder `content: null`
     # (bei reinen Reasoning-Antworten real) dürfen kein TypeError/AttributeError -> 500 werden,
@@ -113,7 +109,7 @@ def _call(messages: list, model: str, temperature: float = 0.2) -> dict:
 
 
 def analyze_room(image_paths: list[str], eich_referenz_cm: float, eich_beschreibung: str) -> dict:
-    """Digitalisiert einen Raum aus mehreren Fotos (deepseek-v4-flash-vision-exp).
+    """Digitalisiert einen Raum aus mehreren Fotos.
 
     Liefert: {raum: {breite_cm, tiefe_cm}, objekte: [...], grundriss: {...}}
     """
@@ -134,11 +130,11 @@ def analyze_room(image_paths: list[str], eich_referenz_cm: float, eich_beschreib
     for p in image_paths:
         content_parts.append({"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{_encode_image(p)}"}})
     messages = [{"role": "user", "content": content_parts}]
-    return _call(messages, _VISION_MODEL)
+    return _call(messages, _vision_model())
 
 
 def suggest_layout(raum_breite_cm: float, raum_tiefe_cm: float, objekte: list[dict], ziel: str) -> dict:
-    """Erstellt ein optimiertes Layout basierend auf Raum-Ziel (deepseek-v4-flash)."""
+    """Erstellt ein optimiertes Layout basierend auf Raum-Ziel."""
     prompt = (
         "Du bist Innenarchitekt. Erstelle ein optimales Top-Down-Layout für einen Raum "
         f"{raum_breite_cm} x {raum_tiefe_cm} cm. Ziel des Nutzers: '{ziel}'. "
@@ -148,11 +144,11 @@ def suggest_layout(raum_breite_cm: float, raum_tiefe_cm: float, objekte: list[di
         '"begruendung": "", "neue_moebel": [{"name":"", "breite_cm":<f>, "tiefe_cm":<f>, "kauf_hinweis":""}]}'
     )
     messages = [{"role": "user", "content": prompt}]
-    return _call(messages, _TEXT_MODEL, temperature=0.4)
+    return _call(messages, _text_model(), temperature=0.4)
 
 
 def evaluate_layout(raum_breite_cm: float, raum_tiefe_cm: float, layout: list[dict], ziel: str) -> dict:
-    """Bewertet ein Layout (0-100) nach Funktionalität + Ästhetik (deepseek-v4-flash)."""
+    """Bewertet ein Layout (0-100) nach Funktionalität + Ästhetik."""
     prompt = (
         "Bewerte folgendes Raum-Layout (Top-Down, cm) für einen Raum "
         f"{raum_breite_cm}x{raum_tiefe_cm} cm, Ziel: '{ziel}'. Layout: {json.dumps(layout, ensure_ascii=False)}. "
@@ -161,4 +157,4 @@ def evaluate_layout(raum_breite_cm: float, raum_tiefe_cm: float, layout: list[di
         '"kommentar": "", "tipps": ["..."]}'
     )
     messages = [{"role": "user", "content": prompt}]
-    return _call(messages, _TEXT_MODEL, temperature=0.3)
+    return _call(messages, _text_model(), temperature=0.3)

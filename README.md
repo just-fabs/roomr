@@ -47,16 +47,17 @@ Einstellungen kommen aus der Umgebung oder aus einer `.env` im Arbeitsordner (Pr
 | `EXPO_PUBLIC_ROOMR_DEVICE_TOKEN` | Nur beim App-Bau (nicht im Backend): Geräte-Token, das Expo fest in die App einsetzt. Lokal in `mobile/.env.local`, bei EAS als Umgebungsvariable des Builds. Vorlage: `mobile/.env.example`. | Pflicht für die App |
 | `ROOMR_DATA_DIR` | Datenordner mit `roomr.db` und `uploads/`. Default: `data/` im Repo. | optional |
 | `ROOMR_UPLOAD_DIR` | Ordner für Foto-Uploads. Default: `<ROOMR_DATA_DIR>/uploads`. | optional |
-| `ROOMR_DEEPSEEK_API_KEY` | API-Key der Cloud-KI (DeepSeek) für die Raum-Analyse. | optional, nötig für Analyse |
+| `ROOMR_AI_API_KEY` | API-Key des KI-Dienstes für die Raum-Analyse. | nötig für Analyse |
+| `ROOMR_AI_BASE_URL` | Basis-URL eines OpenAI-kompatiblen Endpunkts (ohne `/chat/completions`, ein abschließender `/` ist egal). | nötig für Analyse |
+| `ROOMR_AI_VISION_MODEL` | Modellname für die Foto-Analyse (mit Bild-Eingabe). | nötig für Analyse |
+| `ROOMR_AI_TEXT_MODEL` | Modellname für Layout-Vorschläge und Bewertung. | nötig für Analyse |
 | `ROOMR_MOEBEL_API_KEY` | Reserviert für die spätere Möbel-/Kauf-API, vom Code derzeit nicht gelesen. | optional |
-| `HERMES_HOME` | Ordner, dessen `.env` als Rückfall für den KI-Key dient (Default `~/.hermes`). | optional |
 
 ### Woher kommt der KI-Key?
 
-1. `ROOMR_DEEPSEEK_API_KEY` (Umgebung oder `.env`).
-2. Sonst `DEEPSEEK_API_KEY` aus `$HERMES_HOME/.env` (Default `~/.hermes/.env`).
+Aus der Umgebung oder der `.env` (`ROOMR_AI_API_KEY`, dazu `ROOMR_AI_BASE_URL`, `ROOMR_AI_VISION_MODEL` und `ROOMR_AI_TEXT_MODEL`). Jeder OpenAI-kompatible Anbieter mit Bild-Eingabe und JSON-Ausgabe passt.
 
-Fehlt beides, antwortet die Analyse mit einem Fehler. Der Key gehört nie ins Repo und nie in die App.
+Fehlt eine dieser Variablen, antwortet die Analyse mit `502 ERR_VISION_CONFIG` und nennt die fehlende Variable. Der Key gehört nie ins Repo und nie in die App.
 
 ## App
 

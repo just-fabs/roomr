@@ -28,9 +28,12 @@ class Settings(BaseSettings):
     # ROOMR_UPLOAD_DIR: Default <data_dir>/uploads (leer = Default).
     upload_dir: str = ""
 
-    # Cloud-KI (DeepSeek, serverseitig). Key zuerst aus ROOMR_DEEPSEEK_API_KEY, sonst
-    # Rückfall auf $HERMES_HOME/.env (DEEPSEEK_API_KEY). NIE im Repo. model_ids: app/core/vision.py.
-    deepseek_api_key: str = ""
+    # KI-Dienst (OpenAI-kompatibel, serverseitig). Kein Anbieter und kein Modell als Default;
+    # Key NIE im Repo. Nutzung: app/core/vision.py.
+    ai_api_key: str = ""
+    ai_base_url: str = ""  # Basis-URL; der Code hängt /chat/completions an
+    ai_vision_model: str = ""
+    ai_text_model: str = ""
 
     # Möbel-/Kauf-API (Phase 3)
     moebel_api_key: str = ""

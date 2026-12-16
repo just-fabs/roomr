@@ -207,7 +207,7 @@ async def test_call_empty_content_raises(monkeypatch):
         return _R()
     monkeypatch.setattr(vision.httpx, "post", _fake_post)
     with pytest.raises(json.JSONDecodeError):
-        vision._call([{"role": "user", "content": "x"}], vision._TEXT_MODEL)
+        vision._call([{"role": "user", "content": "x"}], "test-text-modell")
 
 
 async def test_call_top_level_array_raises(monkeypatch):
@@ -222,7 +222,7 @@ async def test_call_top_level_array_raises(monkeypatch):
         return _R()
     monkeypatch.setattr(vision.httpx, "post", _fake_post)
     with pytest.raises(json.JSONDecodeError):
-        vision._call([{"role": "user", "content": "x"}], vision._TEXT_MODEL)
+        vision._call([{"role": "user", "content": "x"}], "test-text-modell")
 
 
 async def test_call_missing_choices_raises(monkeypatch):
@@ -237,4 +237,4 @@ async def test_call_missing_choices_raises(monkeypatch):
         return _R()
     monkeypatch.setattr(vision.httpx, "post", _fake_post)
     with pytest.raises(json.JSONDecodeError):
-        vision._call([{"role": "user", "content": "x"}], vision._TEXT_MODEL)
+        vision._call([{"role": "user", "content": "x"}], "test-text-modell")

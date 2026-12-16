@@ -101,14 +101,14 @@ async def validation_error_handler(request: Request, exc: RequestValidationError
 
 @app.exception_handler(httpx.HTTPError)
 async def vision_upstream_error_handler(request: Request, exc: httpx.HTTPError):
-    # DeepSeek-Dienst nicht erreichbar oder hat Fehler geliefert -> klare 502 statt undurchsichtigem 500
+    # KI-Dienst nicht erreichbar oder hat Fehler geliefert -> klare 502 statt undurchsichtigem 500
     detail = f"HTTP {exc.response.status_code}: {exc.response.text[:300]}" if isinstance(exc, httpx.HTTPStatusError) else str(exc)
     return JSONResponse(status_code=502, content={"error": {"code": "ERR_VISION_UPSTREAM", "message": f"KI-Dienst nicht erreichbar: {detail}", "details": {}}})
 
 
 @app.exception_handler(RuntimeError)
 async def vision_config_error_handler(request: Request, exc: RuntimeError):
-    # z.B. DeepSeek-Key fehlt in ~/.hermes/.env
+    # z.B. KI-Key, -URL oder -Modell nicht konfiguriert (ROOMR_AI_*)
     return JSONResponse(status_code=502, content={"error": {"code": "ERR_VISION_CONFIG", "message": str(exc), "details": {}}})
 
 

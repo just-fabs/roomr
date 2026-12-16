@@ -38,36 +38,83 @@ def test_testlauf_nutzt_temp_ordner():
 
 
 def test_key_aus_einstellung(monkeypatch):
-    monkeypatch.setattr(settings, "deepseek_api_key", "dummy-key-aus-einstellung")
+    monkeypatch.setattr(settings, "ai_api_key", "dummy-key-aus-einstellung")
     assert vision._load_key() == "dummy-key-aus-einstellung"
 
 
-def test_einstellung_hat_vorrang_vor_hermes_env(tmp_path, monkeypatch):
-    (tmp_path / ".env").write_text("DEEPSEEK_API_KEY=dummy-aus-datei\n")
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
-    monkeypatch.setattr(settings, "deepseek_api_key", "dummy-aus-einstellung")
-    assert vision._load_key() == "dummy-aus-einstellung"
-
-
-def test_rueckfall_auf_hermes_env(tmp_path, monkeypatch):
-    (tmp_path / ".env").write_text('DEEPSEEK_API_KEY="dummy-aus-datei"\n')
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
-    monkeypatch.setattr(settings, "deepseek_api_key", "")
-    assert vision._load_key() == "dummy-aus-datei"
-
-
-def test_ohne_key_runtimeerror_nennt_beide_wege(tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))  # leer, keine .env
-    monkeypatch.setattr(settings, "deepseek_api_key", "")
+@pytest.mark.parametrize("feld,variable,pruefer", [
+    ("ai_api_key", "ROOMR_AI_API_KEY", lambda: vision._load_key()),
+    ("ai_base_url", "ROOMR_AI_BASE_URL", lambda: vision._chat_url()),
+    ("ai_vision_model", "ROOMR_AI_VISION_MODEL", lambda: vision._vision_model()),
+    ("ai_text_model", "ROOMR_AI_TEXT_MODEL", lambda: vision._text_model()),
+])
+@pytest.mark.parametrize("leer", ["", "   "])
+def test_fehlende_variable_wird_benannt(monkeypatch, feld, variable, pruefer, leer):
+    monkeypatch.setattr(settings, feld, leer)
     with pytest.raises(RuntimeError) as e:
-        vision._load_key()
-    assert "ROOMR_DEEPSEEK_API_KEY" in str(e.value) and ".env" in str(e.value)
+        pruefer()
+    assert variable in str(e.value)
 
 
-async def test_ohne_key_liefert_502_err_vision_config(tmp_path, monkeypatch):
+@pytest.mark.parametrize("basis", [
+    "https://ki.example.invalid/v1",
+    "https://ki.example.invalid/v1/",
+    "https://ki.example.invalid/v1//",
+])
+def test_url_zusammenbau_mit_und_ohne_schraegstrich(monkeypatch, basis):
+    monkeypatch.setattr(settings, "ai_base_url", basis)
+    assert vision._chat_url() == "https://ki.example.invalid/v1/chat/completions"
+
+
+def _fake_post(monkeypatch):
     import httpx
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
-    monkeypatch.setattr(settings, "deepseek_api_key", "")
+    gesehen = {}
+
+    def post(url, json=None, headers=None, timeout=None):
+        gesehen.update(url=url, payload=json, headers=headers)
+        antwort = {"choices": [{"message": {"content": "{}"}}]}
+        return httpx.Response(200, json=antwort, request=httpx.Request("POST", url))
+
+    monkeypatch.setattr(vision.httpx, "post", post)
+    return gesehen
+
+
+def test_modelle_url_und_key_landen_im_aufruf(monkeypatch):
+    monkeypatch.setattr(settings, "ai_base_url", "https://ki.example.invalid/v1/")
+    monkeypatch.setattr(settings, "ai_api_key", "dummy-key")
+    monkeypatch.setattr(settings, "ai_vision_model", "vision-x")
+    monkeypatch.setattr(settings, "ai_text_model", "text-y")
+    gesehen = _fake_post(monkeypatch)
+    msgs = [{"role": "user", "content": "x"}]
+
+    vision._call(msgs, vision._vision_model())
+    assert gesehen["payload"]["model"] == "vision-x"
+    assert gesehen["url"] == "https://ki.example.invalid/v1/chat/completions"
+    assert gesehen["headers"]["Authorization"] == "Bearer dummy-key"
+
+    vision._call(msgs, vision._text_model())
+    assert gesehen["payload"]["model"] == "text-y"
+
+
+def test_fachfunktionen_waehlen_das_richtige_modell(tmp_path, monkeypatch):
+    monkeypatch.setattr(settings, "ai_vision_model", "vision-x")
+    monkeypatch.setattr(settings, "ai_text_model", "text-y")
+    gesehen = _fake_post(monkeypatch)
+    bild = tmp_path / "f.jpg"
+    bild.write_bytes(b"\xff\xd8nicht-echt")
+
+    vision.analyze_room([str(bild)], 100.0, "Tür")
+    assert gesehen["payload"]["model"] == "vision-x"
+    vision.suggest_layout(300, 400, [], "Arbeiten")
+    assert gesehen["payload"]["model"] == "text-y"
+    gesehen.clear()
+    vision.evaluate_layout(300, 400, [], "Arbeiten")
+    assert gesehen["payload"]["model"] == "text-y"
+
+
+async def test_ohne_key_liefert_502_err_vision_config(monkeypatch):
+    import httpx
+    monkeypatch.setattr(settings, "ai_api_key", "")
     from app.main import app
     from app.core.vision import _call
 
@@ -78,6 +125,8 @@ async def test_ohne_key_liefert_502_err_vision_config(tmp_path, monkeypatch):
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
         r = await c.get("/_test_vision_cfg")
     assert r.status_code == 502
+    assert r.json()["error"]["code"] == "ERR_VISION_CONFIG"
+    assert "ROOMR_AI_API_KEY" in r.json()["error"]["message"]
     assert r.json()["error"]["code"] == "ERR_VISION_CONFIG"
 
 
@@ -117,11 +166,8 @@ def test_nicht_leerer_wert_gilt_weiter(monkeypatch):
     assert Settings(_env_file=None).port == 9001
 
 
-def test_testlauf_isoliert_ki_key():
-    """RV-S-03: conftest setzt HERMES_HOME auf Temp-Ordner und entfernt DEEPSEEK_API_KEY."""
-    tmp = os.path.dirname(os.environ["ROOMR_DATA_DIR"])  # Temp-Ordner des conftest
-    assert os.environ["HERMES_HOME"] == os.path.join(tmp, "hermes")
-    assert os.path.realpath(os.environ["HERMES_HOME"]) != os.path.realpath(os.path.expanduser("~/.hermes"))
-    assert "DEEPSEEK_API_KEY" not in os.environ
-    assert settings.deepseek_api_key == "test-deepseek-key-nicht-echt"
-    assert vision._load_key() == "test-deepseek-key-nicht-echt"
+def test_testlauf_isoliert_ki_konfiguration():
+    """conftest setzt die KI-Variablen auf Wegwerf-Werte (echte Werte der Shell werden überschrieben)."""
+    assert settings.ai_api_key == "test-ki-key-nicht-echt"
+    assert settings.ai_base_url.endswith(".invalid/v1")
+    assert vision._load_key() == "test-ki-key-nicht-echt"
