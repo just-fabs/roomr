@@ -15,7 +15,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.core.auth import missing_login_config, verify_token
+from app.core.auth import missing_admin_config, missing_login_config, verify_token
 from app.core.errors import AuthConfigError, VisionConfigError
 from app.core.uploads import ALLOWED_IMAGE_EXTS
 from app.routers import auth, health, rooms
@@ -75,6 +75,11 @@ async def lifespan(app: FastAPI):
         logging.getLogger("roomr").warning(
             "Anmeldung nicht möglich, es fehlen: %s. Anfragen zur Anmeldung antworten mit 500 ERR_AUTH_CONFIG.",
             "; ".join(fehlt))
+    elif missing_admin_config():
+        # Geheimnis und Geräte-Token sind da, nur der Admin-Login fehlt: die App meldet sich weiter an
+        logging.getLogger("roomr").warning(
+            "Admin-Login nicht eingerichtet, es fehlen: %s. Die Anmeldung geht nur per Geräte-Token.",
+            "; ".join(missing_admin_config()))
     yield
 
 

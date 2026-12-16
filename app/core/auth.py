@@ -50,19 +50,29 @@ def _now() -> int:
 
 def hash_password(pw: str, salt: str | None = None) -> tuple[str, str]:
     salt = salt or secrets.token_hex(16)
-    h = hashlib.pbkdf2_hmac("sha256", pw.encode(), salt.encode(), 100_000).hex()
+    # surrogatepass: ein einzelnes Surrogat aus JSON (z. B. "\ud800") darf keinen 500 auslösen
+    h = hashlib.pbkdf2_hmac("sha256", pw.encode("utf-8", "surrogatepass"), salt.encode(), 100_000).hex()
     return salt, h
+
+
+def constant_time_equals(a: str, b: str) -> bool:
+    """Vergleich in konstanter Zeit über die UTF-8-Bytes.
+
+    ``secrets.compare_digest`` wirft bei str mit Nicht-ASCII-Zeichen (Umlaut, Emoji) einen
+    TypeError; Bytes vergleichen geht immer. ``surrogatepass`` fängt einzelne Surrogate ab.
+    """
+    return secrets.compare_digest(a.encode("utf-8", "surrogatepass"), b.encode("utf-8", "surrogatepass"))
 
 
 def verify_password(pw: str, salt: str, expected_hash: str) -> bool:
     _, h = hash_password(pw, salt)
-    return secrets.compare_digest(h, expected_hash)
+    return constant_time_equals(h, expected_hash)
 
 
 def verify_device_token(token: str) -> bool:
     """Statisches Geräte-Token (Einzelnutzer/Tailnet) — Alternative zu Benutzername/Passwort,
     damit das Mobile-App-Bundle nie das Admin-Passwort im Klartext enthalten muss."""
-    return bool(settings.device_token) and secrets.compare_digest(token, settings.device_token)
+    return bool(settings.device_token) and constant_time_equals(token, settings.device_token)
 
 
 def issue_access_token(user_id: int) -> str:
