@@ -29,7 +29,7 @@ cp .env.example .env   # Werte eintragen, .env wird nicht committet
 .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port <port>
 ```
 
-Zum Anmelden braucht das Backend mindestens `ROOMR_JWT_SECRET`, `ROOMR_ADMIN_USER`, `ROOMR_ADMIN_PASSWORD_SALT` und `ROOMR_ADMIN_PASSWORD_HASH`. Ohne KI-Key laufen alle Endpunkte außer der Raum-Analyse. Ein leerer Wert in `.env` (z. B. `ROOMR_PORT=`) gilt als nicht gesetzt, es greift der Default. Host und Port werden über die uvicorn-Optionen gesetzt, nicht über die Umgebung.
+Zum Anmelden braucht das Backend mindestens `ROOMR_JWT_SECRET`, `ROOMR_ADMIN_USER`, `ROOMR_ADMIN_PASSWORD_SALT` und `ROOMR_ADMIN_PASSWORD_HASH`. Ohne KI-Einstellungen laufen alle Endpunkte, die keine KI brauchen (Anmeldung, Räume und Objekte verwalten). Welche KI-Funktion welche Einstellungen braucht, steht unter „Umgebungsvariablen“. Ein leerer Wert in `.env` (z. B. `ROOMR_PORT=`) gilt als nicht gesetzt, es greift der Default. Host und Port werden über die uvicorn-Optionen gesetzt, nicht über die Umgebung.
 
 ## Umgebungsvariablen
 
@@ -47,16 +47,19 @@ Einstellungen kommen aus der Umgebung oder aus einer `.env` im Arbeitsordner (Pr
 | `EXPO_PUBLIC_ROOMR_DEVICE_TOKEN` | Nur beim App-Bau (nicht im Backend): Geräte-Token, das Expo fest in die App einsetzt. Lokal in `mobile/.env.local`, bei EAS als Umgebungsvariable des Builds. Vorlage: `mobile/.env.example`. | Pflicht für die App |
 | `ROOMR_DATA_DIR` | Datenordner mit `roomr.db` und `uploads/`. Default: `data/` im Repo. | optional |
 | `ROOMR_UPLOAD_DIR` | Ordner für Foto-Uploads. Default: `<ROOMR_DATA_DIR>/uploads`. | optional |
-| `ROOMR_DEEPSEEK_API_KEY` | API-Key der Cloud-KI (DeepSeek) für die Raum-Analyse. | optional, nötig für Analyse |
+| `ROOMR_AI_API_KEY` | API-Key des KI-Dienstes. | nötig für Analyse, Vorschlag und Bewertung |
+| `ROOMR_AI_BASE_URL` | Basis-URL eines OpenAI-kompatiblen Endpunkts (ohne `/chat/completions`, ein abschließender `/` ist egal). | nötig für Analyse, Vorschlag und Bewertung |
+| `ROOMR_AI_VISION_MODEL` | Modellname für die Foto-Analyse (mit Bild-Eingabe). | nur für die Analyse |
+| `ROOMR_AI_TEXT_MODEL` | Modellname für Layout-Vorschläge und Bewertung. | nur für Vorschlag und Bewertung |
 | `ROOMR_MOEBEL_API_KEY` | Reserviert für die spätere Möbel-/Kauf-API, vom Code derzeit nicht gelesen. | optional |
-| `HERMES_HOME` | Ordner, dessen `.env` als Rückfall für den KI-Key dient (Default `~/.hermes`). | optional |
 
 ### Woher kommt der KI-Key?
 
-1. `ROOMR_DEEPSEEK_API_KEY` (Umgebung oder `.env`).
-2. Sonst `DEEPSEEK_API_KEY` aus `$HERMES_HOME/.env` (Default `~/.hermes/.env`).
+Aus der Umgebung oder der `.env` (`ROOMR_AI_API_KEY`, dazu `ROOMR_AI_BASE_URL`, `ROOMR_AI_VISION_MODEL` und `ROOMR_AI_TEXT_MODEL`). Jeder OpenAI-kompatible Anbieter mit Bild-Eingabe und JSON-Ausgabe passt.
 
-Fehlt beides, antwortet die Analyse mit einem Fehler. Der Key gehört nie ins Repo und nie in die App.
+Was welche Funktion braucht: Die Raum-Analyse (Fotos) braucht Key, Basis-URL und Vision-Modell, aber kein Text-Modell. Layout-Vorschlag und Bewertung brauchen Key, Basis-URL und Text-Modell, aber kein Vision-Modell.
+
+Fehlt für die aufgerufene Funktion eine Einstellung, antwortet sie mit `502 ERR_VISION_CONFIG` und nennt alle fehlenden Variablen (nie den Key). Das gilt auch für eine ungültige `ROOMR_AI_BASE_URL`. Der Key gehört nie ins Repo und nie in die App.
 
 ## App
 

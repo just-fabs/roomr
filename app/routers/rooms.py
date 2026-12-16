@@ -105,7 +105,7 @@ class ObjectUpdate(BaseModel):
 
 
 # ── Validierung der KI-Ausgabe ─────────────────────────────────────────
-# Die KI (DeepSeek) darf beliebigen Inhalt liefern. Damit ein kaputtes
+# Die KI darf beliebigen Inhalt liefern. Damit ein kaputtes
 # Objekt nicht als roher 500 durchschlägt (KeyError/TypeError in o.get) bzw.
 # ein String {"x":"120"} in der Float-Spalte landet, normalisieren wir hier.
 def _keine_bool(v):

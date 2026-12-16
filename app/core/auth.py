@@ -1,4 +1,4 @@
-"""JWT-Auth-Core für Roomr (vereinfacht nach hermes-dashboard-Muster)."""
+"""JWT-Auth-Core für Roomr (schlanke JWT-Anmeldung)."""
 import datetime as dt
 import hashlib
 import os
