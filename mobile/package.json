@@ -43,5 +43,25 @@
       "<rootDir>/jest.setup.js"
     ]
   },
-  "private": true
+  "private": true,
+  "overrides": {
+    "css-select": {
+      "css-what": "^8.1.0"
+    },
+    "@expo/fingerprint": {
+      "minimatch": "^11.0.8"
+    },
+    "@jest/reporters": {
+      "glob": "^14.0.6"
+    },
+    "jest-config": {
+      "glob": "^14.0.6"
+    },
+    "jest-runtime": {
+      "glob": "^14.0.6"
+    },
+    "test-exclude": {
+      "glob": "^14.0.6"
+    }
+  }
 }
