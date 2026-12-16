@@ -16,6 +16,9 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 
 const ENV = 'EXPO_PUBLIC_ROOMR_DEVICE_TOKEN';
 const NO_TOKEN = 'Diese App wurde ohne Geräte-Token gebaut.';
+const URL_ENV = 'EXPO_PUBLIC_ROOMR_BACKEND_URL';
+const NO_BACKEND = 'Diese App wurde ohne Backend-Adresse gebaut.';
+const DUMMY_URL = 'http://backend.example:8791';
 
 // Modul pro Test neu laden: tokenPromise liegt im Modul-Scope.
 function loadClient(): typeof import('../src/api/client') {
@@ -28,15 +31,18 @@ const jsonRes = (status: number, body: unknown) => ({ ok: status < 400, status, 
 
 describe('client: Geräte-Token aus der Build-Umgebung', () => {
   const saved = process.env[ENV];
+  const savedUrl = process.env[URL_ENV];
   let fetchMock: jest.Mock;
 
   beforeEach(async () => {
+    process.env[URL_ENV] = DUMMY_URL;
     mockStore.clear();
     fetchMock = jest.fn();
     (global as any).fetch = fetchMock;
   });
   afterAll(() => {
     if (saved === undefined) delete process.env[ENV]; else process.env[ENV] = saved;
+    if (savedUrl === undefined) delete process.env[URL_ENV]; else process.env[URL_ENV] = savedUrl;
   });
 
   it('sendet den Wert der Variable als device_token', async () => {
@@ -70,6 +76,55 @@ describe('client: Geräte-Token aus der Build-Umgebung', () => {
     const client = loadClient();
     await expect(client.api('/x')).rejects.toThrow(NO_TOKEN);
     await expect(client.api('/x')).rejects.toThrow(NO_TOKEN);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('client: Backend-Adresse aus der Build-Umgebung', () => {
+  const saved = process.env[ENV];
+  const savedUrl = process.env[URL_ENV];
+  let fetchMock: jest.Mock;
+
+  beforeEach(() => {
+    mockStore.clear();
+    process.env[ENV] = 'test-device-token';
+    fetchMock = jest.fn();
+    (global as any).fetch = fetchMock;
+  });
+  afterAll(() => {
+    if (saved === undefined) delete process.env[ENV]; else process.env[ENV] = saved;
+    if (savedUrl === undefined) delete process.env[URL_ENV]; else process.env[URL_ENV] = savedUrl;
+  });
+
+  it.each([
+    ['ohne Schrägstrich', 'http://backend.example:8791'],
+    ['mit Schrägstrich am Ende', 'http://backend.example:8791/'],
+    ['mit mehreren Schrägstrichen und Leerzeichen', '  https://backend.example:8791//  '],
+  ])('benutzt den Wert der Variable (%s) für Anmeldung und Anfrage', async (_n, value) => {
+    process.env[URL_ENV] = value;
+    const expected = value.trim().replace(/\/+$/, '');
+    fetchMock
+      .mockResolvedValueOnce(jsonRes(200, { access_token: 'jwt-1' }))
+      .mockResolvedValueOnce(jsonRes(200, { ok: true }));
+    const client = loadClient();
+    await client.api('/api/rooms');
+    expect(fetchMock.mock.calls[0][0]).toBe(`${expected}/api/auth/token`);
+    expect(fetchMock.mock.calls[1][0]).toBe(`${expected}/api/rooms`);
+    expect(client.backendBase()).toBe(expected);
+  });
+
+  it.each([
+    ['nicht gesetzt', undefined],
+    ['leer', ''],
+    ['nur Leerzeichen', '   '],
+    ['ohne Schema', 'backend.example:8791'],
+    ['ftp-Adresse', 'ftp://backend.example'],
+    ['nur Schema', 'http://'],
+  ])('Variable %s: kein fetch, klare Meldung', async (_n, value) => {
+    if (value === undefined) delete process.env[URL_ENV]; else process.env[URL_ENV] = value;
+    const client = loadClient();
+    await expect(client.api('/api/rooms')).rejects.toThrow(NO_BACKEND);
+    expect(() => client.backendBase()).toThrow(NO_BACKEND);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });

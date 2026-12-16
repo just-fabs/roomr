@@ -177,8 +177,15 @@ npm test
  
 ### Backend-Adresse
  
-Die App spricht das Backend fest über `http://100.126.26.21:8791` an (Tailscale-IP, Konstante `BRIDGE_BASE` in `mobile/src/api/client.ts`). Das Handy muss deshalb im Tailnet sein. Für ein anderes Backend diese Konstante ändern und die App neu bauen.
- 
+Die Adresse des Backends steht nicht im Quelltext. Expo setzt sie beim Bau aus der Umgebungsvariable `EXPO_PUBLIC_ROOMR_BACKEND_URL` ein (Funktion `backendBase` in `mobile/src/api/client.ts`). Der Wert muss mit `http://` oder `https://` beginnen, ein Schrägstrich am Ende wird abgeschnitten, zum Beispiel `http://backend.example:8791`.
+
+- **Lokal** (z. B. `npx expo start`): `mobile/.env.example` nach `mobile/.env.local` kopieren und den Wert eintragen.
+- **EAS-Build**: als Umgebungsvariable des Builds in EAS setzen, nicht in `eas.json`.
+- Eine neue Adresse braucht einen neuen App-Bau.
+- Ohne Wert oder mit einem Wert ohne `http://`/`https://` zeigt die App „Diese App wurde ohne Backend-Adresse gebaut.“ und sendet keine Anfrage.
+
+Liegt das Backend hinter Tailscale, muss das Handy im Tailnet sein.
+
 Port `8791` ist der Caddy-Proxy aus `systemd/roomr-caddy.conf`. Er lässt nur Tailnet-Adressen durch und leitet an das Backend auf `127.0.0.1:8790` weiter.
  
 ### App bauen
@@ -186,7 +193,7 @@ Port `8791` ist der Caddy-Proxy aus `systemd/roomr-caddy.conf`. Er lässt nur Ta
 Die App meldet sich mit einem Geräte-Token an, nicht mit dem Admin-Passwort. Das Token steht nicht im Quelltext, Expo setzt es beim Bau aus der Umgebung ein.
  
 1. Im Backend `ROOMR_DEVICE_TOKEN` setzen und das Backend neu starten.
-2. Denselben Wert als `EXPO_PUBLIC_ROOMR_DEVICE_TOKEN` für den Bau bereitstellen:
+2. Denselben Wert als `EXPO_PUBLIC_ROOMR_DEVICE_TOKEN` und die Backend-Adresse als `EXPO_PUBLIC_ROOMR_BACKEND_URL` (siehe „Backend-Adresse“) für den Bau bereitstellen:
    - **Lokal** (z. B. `npx expo start`): `mobile/.env.example` nach `mobile/.env.local` kopieren und den Wert eintragen. `.env` und `.env.local` sind ignoriert.
    - **EAS-Build**: als Umgebungsvariable des Builds in EAS setzen, nicht in `eas.json`. Profile: `preview` baut eine APK zur internen Verteilung, `production` ein App Bundle.
 3. App bauen.

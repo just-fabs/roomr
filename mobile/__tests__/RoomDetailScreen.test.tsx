@@ -15,7 +15,7 @@ jest.mock('../src/api/client', () => ({
   uploadPhoto: (...a: unknown[]) => mockUploadPhoto(...a),
   updateRoom: (...a: unknown[]) => mockUpdateRoom(...a),
   getAuthToken: () => Promise.resolve('test-token'),
-  BRIDGE_BASE: 'http://test',
+  backendBase: () => 'http://test',
 }));
 
 const mockRequestMediaLibraryPermissionsAsync = jest.fn();
