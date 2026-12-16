@@ -20,11 +20,16 @@ import httpx
 from app.settings import settings
 
 
+def _fehlend(*paare: tuple[str, str]) -> None:
+    """Wirft eine Meldung mit ALLEN fehlenden Variablen (nie mit einem Wert)."""
+    namen = [variable for wert, variable in paare if not (wert or "").strip()]
+    if namen:
+        raise RuntimeError(f"KI-Konfiguration unvollständig: {', '.join(namen)} setzen (Umgebung oder .env)")
+
+
 def _require(wert: str, variable: str) -> str:
-    wert = (wert or "").strip()
-    if not wert:
-        raise RuntimeError(f"KI-Konfiguration unvollständig: {variable} setzen (Umgebung oder .env)")
-    return wert
+    _fehlend((wert, variable))
+    return wert.strip()
 
 
 def _load_key() -> str:
@@ -35,15 +40,29 @@ def _load_key() -> str:
 def _chat_url() -> str:
     """Chat-Endpunkt: Basis-URL ohne abschließenden Schrägstrich + ``/chat/completions``."""
     base = _require(settings.ai_base_url, "ROOMR_AI_BASE_URL").rstrip("/")
-    return f"{base}/chat/completions"
+    url = f"{base}/chat/completions"
+    try:
+        gepruft = httpx.URL(url)
+    except httpx.InvalidURL:
+        gepruft = None
+    if gepruft is None or gepruft.scheme not in ("http", "https") or not gepruft.host:
+        # bewusst ohne die URL selbst in der Meldung (könnte Zugangsdaten enthalten)
+        raise RuntimeError("KI-Konfiguration ungültig: ROOMR_AI_BASE_URL ist keine gültige http(s)-URL")
+    return url
 
 
 def _vision_model() -> str:
-    return _require(settings.ai_vision_model, "ROOMR_AI_VISION_MODEL")
+    # Analyse braucht Key, Basis-URL und Vision-Modell (kein Text-Modell)
+    _fehlend((settings.ai_api_key, "ROOMR_AI_API_KEY"), (settings.ai_base_url, "ROOMR_AI_BASE_URL"),
+             (settings.ai_vision_model, "ROOMR_AI_VISION_MODEL"))
+    return settings.ai_vision_model.strip()
 
 
 def _text_model() -> str:
-    return _require(settings.ai_text_model, "ROOMR_AI_TEXT_MODEL")
+    # Vorschlag und Bewertung brauchen Key, Basis-URL und Text-Modell (kein Vision-Modell)
+    _fehlend((settings.ai_api_key, "ROOMR_AI_API_KEY"), (settings.ai_base_url, "ROOMR_AI_BASE_URL"),
+             (settings.ai_text_model, "ROOMR_AI_TEXT_MODEL"))
+    return settings.ai_text_model.strip()
 
 
 def _encode_image(path: str) -> str:

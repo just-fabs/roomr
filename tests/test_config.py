@@ -127,7 +127,6 @@ async def test_ohne_key_liefert_502_err_vision_config(monkeypatch):
     assert r.status_code == 502
     assert r.json()["error"]["code"] == "ERR_VISION_CONFIG"
     assert "ROOMR_AI_API_KEY" in r.json()["error"]["message"]
-    assert r.json()["error"]["code"] == "ERR_VISION_CONFIG"
 
 
 # --- RV-M-01 / B-14: leere Werte = Default; RV-S-03: Key-Isolation der Tests ---
@@ -171,3 +170,77 @@ def test_testlauf_isoliert_ki_konfiguration():
     assert settings.ai_api_key == "test-ki-key-nicht-echt"
     assert settings.ai_base_url.endswith(".invalid/v1")
     assert vision._load_key() == "test-ki-key-nicht-echt"
+
+
+# --- RV6-K-01..03 ---
+def test_kein_rueckfall_auf_datei_ausserhalb_des_repos(tmp_path, monkeypatch):
+    """Ohne Einstellung gibt es keinen Fehlerrückfall auf Dateien (z. B. im Home-Ordner)."""
+    (tmp_path / ".env").write_text("ROOMR_AI_API_KEY=aus-fremder-datei\n")
+    (tmp_path / ".config").mkdir()
+    (tmp_path / ".config" / "key").write_text("aus-fremder-datei")
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setattr(settings, "ai_api_key", "")
+    gelesen = []
+    echtes_open = open
+
+    def spion(datei, *a, **k):
+        gelesen.append(str(datei))
+        return echtes_open(datei, *a, **k)
+
+    monkeypatch.setattr("builtins.open", spion)
+    with pytest.raises(RuntimeError, match="ROOMR_AI_API_KEY"):
+        vision._load_key()
+    assert not [g for g in gelesen if str(tmp_path) in g]
+
+
+def test_fehlermeldung_enthaelt_nie_den_key(monkeypatch):
+    geheim = "geheim-key-wert-123"
+    monkeypatch.setattr(settings, "ai_api_key", geheim)
+    for basis in ("", "https://[::1/v1", "ftp://x"):
+        monkeypatch.setattr(settings, "ai_base_url", basis)
+        with pytest.raises(RuntimeError) as e:
+            vision._chat_url()
+        assert geheim not in str(e.value)
+    monkeypatch.setattr(settings, "ai_base_url", "")
+    monkeypatch.setattr(settings, "ai_vision_model", "")
+    with pytest.raises(RuntimeError) as e:
+        vision._vision_model()
+    assert geheim not in str(e.value)
+
+
+def test_url_zusammenbau_mit_eigener_basis_url(monkeypatch):
+    monkeypatch.setattr(settings, "ai_base_url", "https://eigene-basis.example.invalid/api/")
+    assert vision._chat_url() == "https://eigene-basis.example.invalid/api/chat/completions"
+
+
+def test_mehrere_fehlende_einstellungen_werden_alle_genannt(monkeypatch):
+    for n in ("ai_api_key", "ai_base_url", "ai_vision_model", "ai_text_model"):
+        monkeypatch.setattr(settings, n, "")
+    with pytest.raises(RuntimeError) as e:
+        vision._vision_model()
+    m = str(e.value)
+    assert "ROOMR_AI_API_KEY" in m and "ROOMR_AI_BASE_URL" in m and "ROOMR_AI_VISION_MODEL" in m
+    assert "ROOMR_AI_TEXT_MODEL" not in m
+    with pytest.raises(RuntimeError) as e:
+        vision._text_model()
+    m = str(e.value)
+    assert "ROOMR_AI_API_KEY" in m and "ROOMR_AI_BASE_URL" in m and "ROOMR_AI_TEXT_MODEL" in m
+    assert "ROOMR_AI_VISION_MODEL" not in m
+
+
+async def test_kaputte_basis_url_liefert_502_err_vision_config(monkeypatch):
+    import httpx
+    from app.main import app
+    monkeypatch.setattr(settings, "ai_base_url", "https://[::1/v1")
+    monkeypatch.setattr(settings, "ai_api_key", "geheim-key-wert-123")
+
+    @app.get("/_test_vision_url")
+    def _probe():
+        vision._call([], "m")
+
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
+        r = await c.get("/_test_vision_url")
+    assert r.status_code == 502
+    assert r.json()["error"]["code"] == "ERR_VISION_CONFIG"
+    assert "ROOMR_AI_BASE_URL" in r.json()["error"]["message"]
+    assert "geheim-key-wert-123" not in r.text
