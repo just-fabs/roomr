@@ -4,7 +4,7 @@ import React, { useCallback, useState } from 'react';
 import { View, Text, FlatList, TouchableOpacity, StyleSheet, TextInput, ActivityIndicator, Alert } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
-import { listRooms, createRoom, deleteRoom, deleteAllRooms } from '../api/client';
+import { listRooms, createRoom, deleteRoom, deleteAllRooms, configErrorMessage } from '../api/client';
 import { colors, spacing, type } from '../theme';
 import type { RoomsNavProps } from '../types';
 
@@ -22,7 +22,7 @@ export default function RoomsScreen() {
       const r = await listRooms();
       setRooms(r as never as any[]);
     } catch (e) {
-      setError('Backend nicht erreichbar. Prüfe Tailscale + Backend.');
+      setError(configErrorMessage(e) ?? 'Backend nicht erreichbar. Prüfe Tailscale + Backend.');
     } finally { setLoading(false); }
   }, []);
 
@@ -37,7 +37,7 @@ export default function RoomsScreen() {
       await load();
       nav.navigate('RoomDetail', { roomId: (r as { id: number }).id });
     } catch (e) {
-      setError('Konnte Raum nicht anlegen. Backend/Tailscale prüfen.');
+      setError(configErrorMessage(e) ?? 'Konnte Raum nicht anlegen. Backend/Tailscale prüfen.');
     }
   }
 
