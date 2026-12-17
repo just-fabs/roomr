@@ -2,8 +2,20 @@
 /* eslint-disable */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-// SICHERER Zugriff über Tailscale-IP (Zero-Trust). Handy muss im Tailnet sein.
-export const BRIDGE_BASE = 'http://100.126.26.21:8791';
+// Backend-Adresse: steht nicht im Quelltext, Expo setzt EXPO_PUBLIC_ROOMR_BACKEND_URL beim Bau
+// fest ein (lokal mobile/.env.local, bei EAS als Umgebungsvariable des Builds). Siehe README,
+// Abschnitt „Backend-Adresse“. Zugriff zur Laufzeit der Funktion und mit fester Schreibweise:
+// Expo ersetzt nur genau `process.env.EXPO_PUBLIC_…` beim Bau.
+export const NO_BACKEND_MESSAGE = 'Diese App wurde ohne Backend-Adresse gebaut.';
+const backendUrl = () => process.env.EXPO_PUBLIC_ROOMR_BACKEND_URL ?? '';
+
+// Gibt die Adresse ohne abschließenden Schrägstrich zurück; wirft NO_BACKEND_MESSAGE bei
+// leerem Wert oder einem Wert ohne http(s)://-Adresse. Vor jedem Netzwerkaufruf prüfen.
+export function backendBase(): string {
+  const value = backendUrl().trim().replace(/\/+$/, '');
+  if (!/^https?:\/\/[^\s/]/i.test(value)) throw new Error(NO_BACKEND_MESSAGE);
+  return value;
+}
 
 // Einzelnutzer-Login: Roomr läuft nur für ein Gerät im Tailnet. Statt des Admin-Passworts
 // (S2 — stand vorher im Klartext im Repo/App-Bundle) verwendet die App ein separates,
@@ -21,11 +33,12 @@ const TOKEN_KEY = 'roomr_token';
 let tokenPromise: Promise<string> | null = null;
 
 async function login(): Promise<string> {
+  const base = backendBase();
   const deviceTokenValue = deviceToken().trim();
   // Kein Anmeldeversuch mit leerem Token. Wirft vor dem Netzwerkaufruf; in getToken setzt der
   // catch tokenPromise zurück, es entsteht also kein vergiftetes Promise.
   if (!deviceTokenValue) throw new Error(NO_TOKEN_MESSAGE);
-  const res = await fetch(`${BRIDGE_BASE}/api/auth/token`, {
+  const res = await fetch(`${base}/api/auth/token`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ device_token: deviceTokenValue }),
@@ -55,15 +68,16 @@ async function getToken(): Promise<string> {
 export const getAuthToken = getToken;
 
 export async function api<T = unknown>(path: string, options: RequestInit = {}): Promise<T> {
+  const base = backendBase();
   const headers = { ...((options.headers as Record<string, string>) || {}) };
   headers.Authorization = `Bearer ${await getToken()}`;
-  let res = await fetch(`${BRIDGE_BASE}${path}`, { ...options, headers });
+  let res = await fetch(`${base}${path}`, { ...options, headers });
   if (res.status === 401) {
     // Token abgelaufen (1h Gültigkeit) -> neu einloggen, einmal wiederholen
     const fresh = await login();
     tokenPromise = Promise.resolve(fresh);
     headers.Authorization = `Bearer ${fresh}`;
-    res = await fetch(`${BRIDGE_BASE}${path}`, { ...options, headers });
+    res = await fetch(`${base}${path}`, { ...options, headers });
   }
   const body = await res.json().catch(() => null);
   if (!res.ok) {

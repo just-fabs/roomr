@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet, TextInput, Image, ActivityIndicator, Modal, Alert } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
-import { getRoom, uploadPhoto, updateRoom, analyzeRoom, suggestLayout, evaluateLayout, addObject, deleteObject, moveObject, patchObject, getAuthToken, RoomDTO, BRIDGE_BASE } from '../api/client';
+import { getRoom, uploadPhoto, updateRoom, analyzeRoom, suggestLayout, evaluateLayout, addObject, deleteObject, moveObject, patchObject, getAuthToken, RoomDTO, backendBase } from '../api/client';
 import GrundrissEditor from '../components/GrundrissEditor';
 import { colors, spacing, type } from '../theme';
 import type { RoomDetailNavProps } from '../types';
@@ -50,7 +50,7 @@ export default function RoomDetailScreen({ route }: RoomDetailNavProps) {
   const [fullPhoto, setFullPhoto] = useState<string | null>(null);
   // S1: /uploads verlangt ein JWT — <Image> kann keinen Header setzen, daher Token als Query-Param
   const [imgToken, setImgToken] = useState<string | null>(null);
-  const photoUrl = (url: string) => `${BRIDGE_BASE}${url}${imgToken ? `?token=${imgToken}` : ''}`;
+  const photoUrl = (url: string) => `${backendBase()}${url}${imgToken ? `?token=${imgToken}` : ''}`;
 
   // #3 Raum-Maße manuell setzen
   const [raumB, setRaumB] = useState('');
