@@ -13,6 +13,7 @@ const mockCreateRoom = jest.fn();
 const mockDeleteRoom = jest.fn();
 const mockDeleteAllRooms = jest.fn();
 jest.mock('../src/api/client', () => ({
+  configErrorMessage: () => null, // echte Prüfung: RoomsScreenMeldung.test.tsx
   listRooms: (...a: unknown[]) => mockListRooms(...a),
   createRoom: (...a: unknown[]) => mockCreateRoom(...a),
   deleteRoom: (...a: unknown[]) => mockDeleteRoom(...a),

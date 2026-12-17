@@ -30,6 +30,15 @@ export const NO_TOKEN_MESSAGE = 'Diese App wurde ohne Geräte-Token gebaut.';
 const deviceToken = () => process.env.EXPO_PUBLIC_ROOMR_DEVICE_TOKEN ?? '';
 const TOKEN_KEY = 'roomr_token';
 
+// Liefert die eigene Meldung des Clients, wenn der Fehler von fehlender Backend-Adresse oder
+// fehlendem Geräte-Token kommt (beides passiert vor jedem Netzwerkaufruf). Sonst null: dann
+// war es ein echter Netz- oder Serverfehler. Textvergleich statt instanceof, weil Error-
+// Unterklassen unter Babel/Hermes nicht verlässlich erkannt werden.
+export function configErrorMessage(e: unknown): string | null {
+  const m = e instanceof Error ? e.message : '';
+  return m === NO_BACKEND_MESSAGE || m === NO_TOKEN_MESSAGE ? m : null;
+}
+
 let tokenPromise: Promise<string> | null = null;
 
 async function login(): Promise<string> {

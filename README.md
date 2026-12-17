@@ -181,7 +181,7 @@ Die Adresse des Backends steht nicht im Quelltext. Expo setzt sie beim Bau aus d
 
 - **Lokal** (z. B. `npx expo start`): `mobile/.env.example` nach `mobile/.env.local` kopieren und den Wert eintragen.
 - **EAS-Build**: als Umgebungsvariable des Builds in EAS setzen, nicht in `eas.json`.
-- Eine neue Adresse braucht einen neuen App-Bau.
+- Eine neue Adresse braucht einen neuen App-Bau. Bei einem lokalen Start oder Bau übernimmt Expo eine geänderte `EXPO_PUBLIC_…`-Variable nur mit `--clear` (leert den Metro-Zwischenspeicher), z. B. `npx expo start --clear`.
 - Ohne Wert oder mit einem Wert ohne `http://`/`https://` zeigt die App „Diese App wurde ohne Backend-Adresse gebaut.“ und sendet keine Anfrage.
 
 Liegt das Backend hinter Tailscale, muss das Handy im Tailnet sein.
@@ -200,7 +200,7 @@ Die App meldet sich mit einem Geräte-Token an, nicht mit dem Admin-Passwort. Da
  
 Zu beachten:
  
-- Ein neuer Token-Wert braucht einen neuen App-Bau.
+- Ein neuer Token-Wert braucht einen neuen App-Bau. Lokal gilt dasselbe wie bei der Adresse: nach einer Änderung mit `--clear` starten oder bauen, sonst bleibt der alte Wert aus dem Metro-Zwischenspeicher im Bündel.
 - Ohne Wert zeigt die App „Diese App wurde ohne Geräte-Token gebaut.“ und versucht keine Anmeldung.
 - Das Token steckt im fertigen APK. Ohne Anmeldemaske ist das nicht vermeidbar. Bei einem Leak ist nur das Gerät betroffen, nicht der Admin-Zugang: `ROOMR_DEVICE_TOKEN` im Backend ändern und die App neu bauen.
  
