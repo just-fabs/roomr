@@ -43,3 +43,4 @@ yarn-error.*
 
 # lokale Umgebung (enthält das Geräte-Token)
 .env
+coverage/
